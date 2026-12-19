@@ -1,0 +1,4 @@
+{"head_sha":"0123456789abcdef0123456789abcdef01234567","state":"red",
+ "build":"success","smoke":"failure","failing_step":"Run smoke tests",
+ "error_lines":["Error: expected text 'Welcome' not found","at pages.spec.ts:12"],
+ "preview_url":"https://what-to-eat-git-dependabot-x.vercel.app"}

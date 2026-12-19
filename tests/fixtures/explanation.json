@@ -1,0 +1,3 @@
+{"summary":"Next.js middleware can be bypassed.","verdict":"exposed",
+ "evidence":[{"path":"proxy.ts","line":12,"note":"login gate lives here"}],
+ "upgrade_risk":"low","complete":true}

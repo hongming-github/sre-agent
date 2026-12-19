@@ -1,0 +1,3 @@
+{"ghsa_id":"GHSA-f82v-jwr5-mffw","cve_ids":["CVE-2025-29927"],"severity":"critical",
+ "summary":"Authorization bypass in Next.js middleware","vulnerable_range":">= 15.0.0, < 15.2.3",
+ "patched_version":"15.2.3","published_at":"2025-03-21T15:00:00Z","scope":"runtime","relationship":"direct"}

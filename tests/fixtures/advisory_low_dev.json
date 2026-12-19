@@ -1,0 +1,3 @@
+{"ghsa_id":"GHSA-aaaa-bbbb-cccc","cve_ids":[],"severity":"low",
+ "summary":"ReDoS in a build helper","vulnerable_range":"< 2.0.1",
+ "patched_version":"2.0.1","published_at":"2025-04-01T00:00:00+00:00","scope":"development","relationship":"transitive"}

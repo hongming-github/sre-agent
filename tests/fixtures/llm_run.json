@@ -1,0 +1,4 @@
+{"security_pr_id":3,"eval_case":null,"head_sha":"abc","purpose":"explain","provider":"anthropic",
+ "model":"claude-haiku-5-5","tool_calls":3,"input_tokens":12000,"output_tokens":800,
+ "cache_read_tokens":0,"cache_write_tokens":0,"cost_usd":"0.0016","verdict":"exposed",
+ "complete":true,"fallback":false,"fallback_reason":null,"duration_ms":4200}
