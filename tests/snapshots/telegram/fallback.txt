@@ -1,0 +1,27 @@
+🔴 <b>严重</b> next 15.2.1 → 15.2.3
+zhm/whattoeat · <a href="https://github.com/zhm/whattoeat/pull/42">PR #42</a>
+
+漏洞：<a href="https://github.com/advisories/GHSA-f82v-jwr5-mffw">GHSA-f82v-jwr5-mffw</a>
+CVE：CVE-2025-29927
+范围：运行时，直接依赖
+GHSA-f82v-jwr5-mffw：受影响版本 <code>&gt;= 15.0.0, &lt; 15.2.3</code>，修复版本 <code>15.2.3</code>
+
+检查：构建 ✅，冒烟测试 ✅
+预览：<a href="https://whattoeat-git-dependabot-next.vercel.app">打开</a>
+
+没有自动解释（tool_limit），以上是原始信息
+-----
+{
+  "inline_keyboard": [
+    [
+      {
+        "text": "批准合并",
+        "callback_data": "a:1:42:0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "text": "拒绝",
+        "callback_data": "r:1:42:0123456789abcdef0123456789abcdef01234567"
+      }
+    ]
+  ]
+}

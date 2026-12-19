@@ -43,5 +43,7 @@ Last updated: 2026-12-19
 - 13c real run 2026-12-19 (explain-once run 50505533003, Claude Haiku 5.5 via WIF, WhatToEat main 89603ec, CVE-2025-29927 fixture): no fallback, output checks passed, verdict `unknown`, complete=false, 5 evidence citations, upgrade_risk high. 8 tool calls (hit the cap), 13.6 s. Tokens: input 14, output 2083, cache read 12677, cache write 45661; cost US$0.0069 (cache writes are most of it).
   - Read: the model used every tool call and still said unknown, on a site whose login gate is in `proxy.ts` (Next.js 16 renamed middleware to proxy). Possibly it does not connect proxy.ts with "middleware"; the fixture's versions (15.2.0) also do not match the site's real Next.js version. Judge in task 21, not by tuning now.
   - Automatic caching writes the growing prefix every turn; reads were small. Compare with caching off in task 21 before deciding.
-- Next: task 14 (formatter) and 21 (golden-set eval, cost estimate first).
+- Task 14 done 2026-12-19 (455 passed, 43 DB tests skipped locally). Snapshots: `UPDATE_SNAPSHOTS=1 uv run pytest tests/test_formatter.py` rewrites them; read the diff before committing.
+  - For task 20: `format_outcome` needs the HTML exactly as sent. The text in a Telegram callback has its formatting stripped, so rebuild the message (or store its HTML) rather than reuse `callback_query.message.text`.
+- Next: task 21 (golden-set eval): estimate cost first and get the owner's go-ahead. Then 15 to 17 (daily runner, deploy report, daily.yml) and 20.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
