@@ -1,0 +1,34 @@
+name: Verify database
+
+# Manual check (plan task 9c) that a GitHub-hosted runner, which is IPv4-only,
+# reaches Supabase through the session pooler as the limited role. Prints only
+# PASS/FAIL and an exception class name; the repo and its logs are public.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Connect as sre_agent and run a store query
+        env:
+          SRE_DATABASE_URL: ${{ secrets.SRE_DATABASE_URL }}
+        run: |
+          uv run python - <<'PY'
+          import os, sys
+          from sre_agent.store import Store, StoreError
+          try:
+              store = Store.connect(os.environ["SRE_DATABASE_URL"])
+              store.get_security_pr("example/none", 1)
+              store.close()
+          except (KeyError, StoreError) as exc:
+              print(f"FAIL database: {type(exc).__name__}")
+              sys.exit(1)
+          print("PASS database: connected as limited role, store query ran")
+          PY
