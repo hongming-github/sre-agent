@@ -162,3 +162,9 @@ def test_real_config_sets_daily_sections() -> None:
     cfg = load_config(REPO_ROOT / "config.yaml")
     assert cfg.telegram.token_env == "TELEGRAM_BOT_TOKEN"
     assert cfg.deploy.production_environment == "Production"
+
+
+def test_webhook_secret_env_default_and_shipped_config() -> None:
+    assert load_config(REPO_ROOT / "config.yaml").telegram.webhook_secret_env == (
+        "TELEGRAM_WEBHOOK_SECRET"
+    )

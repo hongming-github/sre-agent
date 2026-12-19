@@ -15,6 +15,7 @@ schedule:
 telegram:
   chat_id_env: TELEGRAM_CHAT_ID
   token_env: TELEGRAM_BOT_TOKEN
+  webhook_secret_env: TELEGRAM_WEBHOOK_SECRET
 
 llm:
   provider: anthropic

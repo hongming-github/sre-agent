@@ -31,6 +31,7 @@ class Schedule(_Model):
 class Telegram(_Model):
     chat_id_env: str = "TELEGRAM_CHAT_ID"
     token_env: str = "TELEGRAM_BOT_TOKEN"
+    webhook_secret_env: str = "TELEGRAM_WEBHOOK_SECRET"
 
 
 class ModelPrice(_Model):

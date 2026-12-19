@@ -190,3 +190,82 @@ def test_readable_reason_still_fails_on_anything_else() -> None:
 
 def test_readable_reason_none_when_nothing_readable() -> None:
     assert setup_database.readable_reason([]) is None
+
+
+def test_copy_url_to_vercel_copies_waits_and_clears(capsys: pytest.CaptureFixture[str]) -> None:
+    url = "postgresql://sre_agent.abc:topsecret@h.pooler.supabase.com:5432/postgres"
+    clipboard: list[str] = []
+    prompts: list[str] = []
+
+    def wait(prompt: str = "") -> str:
+        prompts.append(prompt)
+        return ""
+
+    setup_database.copy_url_to_vercel(url, copy=clipboard.append, wait=wait)
+    assert clipboard == [url, ""]  # copied, then cleared
+    assert any("SRE_DATABASE_URL" in p for p in prompts)
+    out = capsys.readouterr()
+    assert url not in out.out + out.err
+    assert "topsecret" not in out.out + out.err
+
+
+def test_copy_url_flag_is_documented_with_rotation_warning(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        setup_database.main(["--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "--copy-url" in out
+    assert "rotates" in out
+
+
+def test_main_copies_url_only_when_flag_given_and_checks_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(setup_database, "copy_url_to_vercel", lambda url, **_k: calls.append(url))
+    _patch_successful_setup(monkeypatch)
+    assert setup_database.main(["--allow-any-host", "--no-secret"]) == 0
+    assert calls == []
+    assert setup_database.main(["--allow-any-host", "--no-secret", "--copy-url"]) == 0
+    assert len(calls) == 1
+    assert calls[0].startswith("postgresql://sre_agent")
+
+
+def test_main_does_not_copy_when_a_check_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(setup_database, "copy_url_to_vercel", lambda url, **_k: calls.append(url))
+    _patch_successful_setup(monkeypatch, checks_pass=False)
+    assert setup_database.main(["--allow-any-host", "--no-secret", "--copy-url"]) == 1
+    assert calls == []
+
+
+def test_main_does_not_copy_when_storing_the_github_secret_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(setup_database, "copy_url_to_vercel", lambda url, **_k: calls.append(url))
+    _patch_successful_setup(monkeypatch)
+    monkeypatch.setattr(setup_database, "store_secret", lambda _url: False)
+    assert setup_database.main(["--allow-any-host", "--copy-url"]) == 1
+    assert calls == []
+
+
+def _patch_successful_setup(monkeypatch: pytest.MonkeyPatch, *, checks_pass: bool = True) -> None:
+    """Run main() without a database: fake connection, migrations and checks."""
+
+    class FakeConn:
+        def __enter__(self) -> "FakeConn":
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            return None
+
+        def execute(self, *_a: object, **_k: object) -> None:
+            return None
+
+    monkeypatch.setattr("getpass.getpass", lambda _p="": "postgresql://postgres:pw@localhost/db")
+    monkeypatch.setattr(setup_database.psycopg, "connect", lambda *_a, **_k: FakeConn())
+    monkeypatch.setattr(setup_database, "apply_migrations", lambda *_a, **_k: [])
+    monkeypatch.setattr(setup_database, "verify_limited_role", lambda _url: checks_pass)
+    monkeypatch.setattr(setup_database, "verify_admin_view", lambda _admin: True)

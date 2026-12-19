@@ -70,3 +70,14 @@ class TelegramClient:
                 "disable_web_page_preview": True,
             },
         )
+
+    def remove_buttons(self, chat_id: int, message_id: int) -> None:
+        """Drop the inline keyboard but keep the message text."""
+        self._call(
+            "editMessageReplyMarkup",
+            {
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "reply_markup": {"inline_keyboard": []},
+            },
+        )

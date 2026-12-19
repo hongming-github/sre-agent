@@ -1,6 +1,6 @@
 """One-time database setup (plan task 9c). Run by the owner, in their own terminal.
 
-    uv run python scripts/setup_database.py [--allow-any-host] [--no-secret]
+    uv run python scripts/setup_database.py [--allow-any-host] [--no-secret] [--copy-url]
 
 Steps:
   1. Ask (hidden input) for the Supabase *session pooler* admin URI.
@@ -8,6 +8,11 @@ Steps:
   3. Give the limited role ``sre_agent`` a fresh random password.
   4. Verify the limited role can do its job and nothing more.
   5. Store the limited URL as the GitHub Actions secret SRE_DATABASE_URL.
+  6. With --copy-url: copy the same URL to the clipboard for Vercel (SRE_DATABASE_URL,
+     Production), wait for Enter, then clear the clipboard.
+
+Every run rotates the sre_agent password, so GitHub and Vercel must get the same new
+URL in one go: use --copy-url on every rerun.
 
 Output is PASS/FAIL lines only. Neither URL, nor any password, is ever printed;
 the limited URL reaches ``gh`` through stdin so it never appears in ``ps``.
@@ -252,10 +257,42 @@ def store_secret(url: str) -> bool:
     return False
 
 
+def pbcopy(text: str) -> None:
+    subprocess.run(["pbcopy"], input=text, text=True, check=False)
+
+
+def copy_url_to_vercel(
+    url: str,
+    *,
+    copy: Callable[[str], None] = pbcopy,
+    wait: Callable[[str], str] = input,
+) -> None:
+    """Put the limited URL on the clipboard for Vercel, wait, then clear the clipboard."""
+    copy(url)
+    try:
+        wait(
+            f"The limited URL is on your clipboard (not shown). Paste it into Vercel → Project "
+            f"sre-agent → Settings → Environment Variables as {SECRET_NAME} (Production), "
+            "then press Enter: "
+        )
+    finally:
+        copy("")
+    print("clipboard cleared")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0] if __doc__ else None)
     ap.add_argument("--allow-any-host", action="store_true", help="local testing: skip host checks")
     ap.add_argument("--no-secret", action="store_true", help="do not store the GitHub secret")
+    ap.add_argument(
+        "--copy-url",
+        action="store_true",
+        help=(
+            "also copy the limited URL to the clipboard for Vercel (SRE_DATABASE_URL). "
+            "Each run rotates the sre_agent password, so GitHub and Vercel must both get "
+            "the new URL: use this flag on every rerun"
+        ),
+    )
     args = ap.parse_args(argv)
 
     raw = getpass.getpass("Supabase session pooler URI for the postgres admin user (hidden): ")
@@ -300,11 +337,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_secret and not store_secret(url):
         print("FAILED: secret not stored")
         return 1
+    if args.copy_url:
+        copy_url_to_vercel(url)
     print("OK: database ready" + ("" if not args.no_secret else " (secret skipped)"))
-    print(
-        "Vercel env var for task 20: rerun this script then (it rotates the password "
-        "and updates the GitHub secret), or add it by hand."
-    )
+    if not args.copy_url:
+        print(
+            "Vercel needs the same URL: rerun with --copy-url (it rotates the password "
+            "and updates the GitHub secret again), or paste it by hand."
+        )
     return 0
 
 

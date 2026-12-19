@@ -99,3 +99,22 @@ def test_missing_message_id_raises() -> None:
     client, _ = client_with(lambda _: httpx.Response(200, json={"ok": True, "result": {}}))
     with pytest.raises(TelegramError):
         client.send_message(1, {"text": "x"})
+
+
+def test_remove_buttons_sends_an_empty_keyboard() -> None:
+    client, seen = client_with(lambda _: httpx.Response(200, json={"ok": True, "result": True}))
+    client.remove_buttons(42, 9)
+    assert seen[0].url.path.endswith("/editMessageReplyMarkup")
+    assert json.loads(seen[0].content) == {
+        "chat_id": 42,
+        "message_id": 9,
+        "reply_markup": {"inline_keyboard": []},
+    }
+
+
+def test_remove_buttons_error_hides_token() -> None:
+    client, _ = client_with(lambda _: httpx.Response(400, json={"ok": False}))
+    with pytest.raises(TelegramError) as info:
+        client.remove_buttons(42, 9)
+    assert info.value.method == "editMessageReplyMarkup"
+    assert TOKEN not in str(info.value)

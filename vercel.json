@@ -3,6 +3,7 @@
   "regions": ["sin1"],
   "functions": {
     "api/**/*.py": {
+      "maxDuration": 30,
       "excludeFiles": "{tests/**,docs/**,scripts/**,.github/**}"
     }
   }

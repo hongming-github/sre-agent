@@ -1,6 +1,6 @@
 # HANDOFF
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 ## State
 - PRD approved: docs/prd.md (all Open Questions assumptions confirmed by owner).
@@ -55,3 +55,15 @@ Last updated: 2026-12-19
 - Task 17 manual dispatch 2026-12-19 (run 50507516366, a Saturday, no open PRs): connected to Supabase, GitHub and Telegram config fine, 0 messages, exit 0. First scheduled run: next day 10:00 SGT.
 - Next: task 21 (estimate given to owner: about US$0.30) or 20.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
+
+## Task 20 owner steps (code written 2026-12-20, nothing deployed yet)
+The webhook is `api/telegram.py` + `src/sre_agent/webhook.py`. Until all five Vercel variables exist, every POST answers 503 and logs the missing name.
+1. Vercel → Project sre-agent → Settings → Environment Variables (Production). Names only, values never go in this repo:
+   - `SRE_GITHUB_TOKEN`: the fine-grained PAT. It needs Contents and Pull requests read/write (merge, comment, close) plus the read permissions from task 2.
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: same values as the Actions secrets.
+   - `SRE_DATABASE_URL`: run `uv run python scripts/setup_database.py --copy-url`. It rotates the `sre_agent` password, updates the GitHub secret, copies the same new URL to the clipboard and waits while you paste it into Vercel.
+   - `TELEGRAM_WEBHOOK_SECRET`: created by `scripts/setup_webhook.py` (step 3).
+2. Push this code and let Vercel deploy it (or redeploy after changing variables; variables apply to new deployments only).
+3. Run `uv run python scripts/setup_webhook.py`. It asks for the bot token (hidden), copies a fresh secret to the clipboard, waits while you paste it into Vercel and redeploy, checks the deployment accepts it (403 = not deployed yet, 503 = another variable missing), then calls `setWebhook` (callback_query only, pending updates dropped) and prints `getWebhookInfo`.
+4. Verify: a POST without the secret header returns 403; a tap on a sandbox PR merges it (task 22).
+Order matters: step 1 database URL and the other three variables first, webhook script last. Rerunning `setup_database.py` later rotates the password, so always use `--copy-url` and redeploy.
