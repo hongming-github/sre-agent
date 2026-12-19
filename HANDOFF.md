@@ -52,5 +52,6 @@ Last updated: 2026-12-19
   - Deploy messages are not in `notifications` (no such kind); the `deployments` table is their dedupe.
   - A permission 403 is retried like a rate limit (costs about 6 s) before the run reports stage `github`.
   - Not yet seen live: production deployment lookup (environment name `Production`) and the full daily path with a real PR; both come with task 22.
-- Next: first manual dispatch of daily.yml (task 17 verify), then task 21 (estimate given to owner: about US$0.30) or 20.
+- Task 17 manual dispatch 2026-12-19 (run 50507516366, a Saturday, no open PRs): connected to Supabase, GitHub and Telegram config fine, 0 messages, exit 0. First scheduled run: next day 10:00 SGT.
+- Next: task 21 (estimate given to owner: about US$0.30) or 20.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
