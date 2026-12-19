@@ -1,0 +1,44 @@
+# Non-secret settings only. Tokens, API keys, the Telegram chat id and the
+# database URL come from environment variables.
+
+# Order matters: Telegram callback_data refers to repos by index (plan
+# task 14). Append only, never reorder.
+repos:
+  - {owner: hongming-github, name: xploreurself-home}
+  - {owner: hongming-github, name: WhatToEat}
+  - {owner: hongming-github, name: Exam-Preparation}
+
+schedule:
+  cron: "0 0 * * *"  # 08:00 Asia/Singapore
+  heartbeat_weekday: MON
+
+telegram:
+  chat_id_env: TELEGRAM_CHAT_ID
+
+llm:
+  provider: anthropic
+  model: claude-haiku-5-5
+  max_tool_calls: 8
+  max_input_tokens_per_pr: 60000
+  # USD per million tokens, checked 2026-12-19
+  prices:
+    claude-haiku-5-5: {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50}
+    gpt-6-luna: {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50}
+
+explainer:
+  refused_path_globs:
+    - ".env"
+    - ".env.*"
+    - "**/.env"
+    - "**/.env.*"
+    - "*.pem"
+    - "*.key"
+    - "**/*.pem"
+    - "**/*.key"
+    - "**/id_rsa*"
+    - "**/*secret*"
+  max_file_bytes: 100000
+
+database:
+  url_env: SRE_DATABASE_URL
+  schema: sre

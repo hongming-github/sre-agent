@@ -1,0 +1,112 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from sre_agent.config import Config, load_config
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+MINIMAL: dict[str, Any] = {
+    "repos": [{"owner": "o", "name": "a"}],
+    "llm": {
+        "prices": {"claude-haiku-5-5": {"input_per_mtok_usd": 0.1, "output_per_mtok_usd": 0.5}},
+    },
+}
+
+
+def write(tmp_path: Path, data: dict[str, Any]) -> Path:
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def test_real_config_loads_with_repos_in_order() -> None:
+    cfg = load_config(REPO_ROOT / "config.yaml")
+    assert [f"{r.owner}/{r.name}" for r in cfg.repos] == [
+        "hongming-github/xploreurself-home",
+        "hongming-github/WhatToEat",
+        "hongming-github/Exam-Preparation",
+    ]
+    assert cfg.llm.model == "claude-haiku-5-5"
+
+
+def test_minimal_config_gets_defaults(tmp_path: Path) -> None:
+    cfg = load_config(write(tmp_path, MINIMAL))
+    assert cfg.schedule.heartbeat_weekday == "MON"
+    assert cfg.telegram.chat_id_env == "TELEGRAM_CHAT_ID"
+    assert cfg.llm.provider == "anthropic"
+    assert cfg.llm.max_tool_calls == 8
+    assert cfg.database.url_env == "SRE_DATABASE_URL"
+    assert cfg.database.schema_name == "sre"
+
+
+def test_config_is_frozen(tmp_path: Path) -> None:
+    cfg = load_config(write(tmp_path, MINIMAL))
+    with pytest.raises(ValidationError):
+        cfg.schedule = cfg.schedule.model_copy()  # type: ignore[misc]
+
+
+def test_repo_order_cannot_change_at_runtime(tmp_path: Path) -> None:
+    cfg = load_config(write(tmp_path, MINIMAL))
+    assert isinstance(cfg.repos, tuple)
+
+
+def test_missing_required_field_rejected(tmp_path: Path) -> None:
+    data = {k: v for k, v in MINIMAL.items() if k != "repos"}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, data))
+
+
+def test_unknown_field_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, {**MINIMAL, "surprise": 1}))
+
+
+def test_unknown_nested_field_rejected(tmp_path: Path) -> None:
+    data = {**MINIMAL, "telegram": {"chat_id": "123"}}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, data))
+
+
+@pytest.mark.parametrize("value", [0, 21])
+def test_max_tool_calls_out_of_range_rejected(tmp_path: Path, value: int) -> None:
+    data = {**MINIMAL, "llm": {**MINIMAL["llm"], "max_tool_calls": value}}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, data))
+
+
+def test_empty_repos_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, {**MINIMAL, "repos": []}))
+
+
+def test_duplicate_repo_rejected(tmp_path: Path) -> None:
+    repo = {"owner": "o", "name": "a"}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, {**MINIMAL, "repos": [repo, repo]}))
+
+
+def test_selected_model_without_price_rejected(tmp_path: Path) -> None:
+    data = {**MINIMAL, "llm": {**MINIMAL["llm"], "model": "gpt-6-luna"}}
+    with pytest.raises(ValidationError, match="gpt-6-luna"):
+        load_config(write(tmp_path, data))
+
+
+def test_negative_price_rejected(tmp_path: Path) -> None:
+    prices = {"claude-haiku-5-5": {"input_per_mtok_usd": -1, "output_per_mtok_usd": 0.5}}
+    data = {**MINIMAL, "llm": {"prices": prices}}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, data))
+
+
+def test_invalid_heartbeat_weekday_rejected(tmp_path: Path) -> None:
+    data = {**MINIMAL, "schedule": {"heartbeat_weekday": "FUNDAY"}}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, data))
+
+
+def test_load_config_returns_config_type(tmp_path: Path) -> None:
+    assert isinstance(load_config(write(tmp_path, MINIMAL)), Config)

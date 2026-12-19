@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Secrets: they come from env vars, never from files in the repo
+.env
+.env.*
+
+# Tooling caches
+.vercel
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

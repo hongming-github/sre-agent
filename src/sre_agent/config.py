@@ -1,0 +1,102 @@
+"""Typed loader for config.yaml.
+
+Only non-secret settings live in the file. Secrets (tokens, API keys, the
+Telegram chat id, the database URL) are read from environment variables whose
+*names* are configured here, so a leaked config never leaks credentials.
+"""
+
+from pathlib import Path
+from typing import Annotated, Literal, Self
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+
+
+class _Model(BaseModel):
+    # Frozen: config is read once and shared; forbid: a typo in config.yaml
+    # must fail loudly instead of silently falling back to a default.
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RepoRef(_Model):
+    owner: str
+    name: str
+
+
+class Schedule(_Model):
+    cron: str = "0 0 * * *"
+    heartbeat_weekday: Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] = "MON"
+
+
+class Telegram(_Model):
+    chat_id_env: str = "TELEGRAM_CHAT_ID"
+
+
+class ModelPrice(_Model):
+    input_per_mtok_usd: Annotated[float, Field(ge=0)]
+    output_per_mtok_usd: Annotated[float, Field(ge=0)]
+
+
+class LLM(_Model):
+    provider: Literal["anthropic", "openai"] = "anthropic"
+    model: str = "claude-haiku-5-5"
+    max_tool_calls: Annotated[int, Field(ge=1, le=20)] = 8
+    max_input_tokens_per_pr: PositiveInt = 60000
+    prices: dict[str, ModelPrice]
+
+    @model_validator(mode="after")
+    def _selected_model_has_price(self) -> Self:
+        # Cost is recorded for every run; a model without a price would
+        # silently log zero cost.
+        if self.model not in self.prices:
+            raise ValueError(f"no price configured for model {self.model!r}")
+        return self
+
+
+class Explainer(_Model):
+    refused_path_globs: tuple[str, ...] = Field(
+        default_factory=lambda: (
+            ".env",
+            ".env.*",
+            "**/.env",
+            "**/.env.*",
+            "*.pem",
+            "*.key",
+            "**/*.pem",
+            "**/*.key",
+            "**/id_rsa*",
+            "**/*secret*",
+        )
+    )
+    max_file_bytes: PositiveInt = 100000
+
+
+class Database(_Model):
+    url_env: str = "SRE_DATABASE_URL"
+    # `schema` would shadow a BaseModel attribute, so expose it as schema_name.
+    schema_name: str = Field(default="sre", alias="schema")
+
+
+class Config(_Model):
+    # tuple, not list: frozen=True only blocks attribute assignment, and the
+    # repo order must not change at runtime (callback_data uses the index).
+    repos: tuple[RepoRef, ...] = Field(min_length=1)
+    schedule: Schedule = Schedule()
+    telegram: Telegram = Telegram()
+    llm: LLM
+    explainer: Explainer = Explainer()
+    database: Database = Database()
+
+    @model_validator(mode="after")
+    def _repos_unique(self) -> Self:
+        # Repos are addressed by list index in callback_data; a duplicate
+        # would make two indexes mean the same repo.
+        keys = [(r.owner, r.name) for r in self.repos]
+        if len(set(keys)) != len(keys):
+            raise ValueError("duplicate repo in repos")
+        return self
+
+
+def load_config(path: Path) -> Config:
+    # safe_load: config is data, never code.
+    return Config.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
