@@ -33,5 +33,12 @@ Last updated: 2026-12-19
   - OpenAI adapter uses the Responses API with `store=False` and encrypted reasoning replay; replaying reasoning items under store=False is only tested against a recorded fixture. Check it on the first real eval run (task 21).
   - `PRSnapshot.repo` must be built as exactly `owner/name` from config in task 19, since `check_pr` compares strings.
   - `ToolCall.arguments_error` is set when OpenAI sends malformed arguments; task 13b answers such a call with an error result.
-- Next: tasks 13b (explainer loop) and 13c (output checks, fallback, llm_runs); 19 (actions) can run alongside. None needs owner input.
+- Tasks 13b, 19 done and 13c code done 2026-12-19 (429 passed, 43 DB tests skipped locally).
+  - Public logs: this repo's Actions logs are public and the site repos are private. `explain_once.py` prints only verdict, counts and cost unless `SRE_SHOW_DETAILS=1` (local only). Task 21's eval must follow the same rule (no summaries, paths or notes in logs).
+  - Output checks are strict: ids only from structured facts, versions only from facts or files read (versions mentioned only in advisory summary text are rejected). Expect some fallbacks; tune with task 21 results, not before.
+  - Token budget `max_input_tokens_per_pr` sums input over every call, and each call resends the conversation, so 60000 may be hit before 8 tool calls. Check against the real run and the eval.
+  - Known limit (task 19): approvals are unique per (PR, head SHA), so after a failed merge (e.g. GitHub 500) a second tap only reports the earlier failure; retry means merging on GitHub by hand or waiting for a new Dependabot commit. Revisit if it happens in practice.
+  - Task 19 edits the Telegram message to the outcome text only (original text is replaced). Task 20 may prepend the original.
+  - PAT permissions used by task 19: Contents and Pull requests read/write; comment on a PR via issues endpoint should work with Pull requests write. Confirm on the sandbox in task 22.
+- Next: run `explain-once` once (13c real run, about US$0.004), then task 14 (formatter) and 21 (golden-set eval, cost estimate first).
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

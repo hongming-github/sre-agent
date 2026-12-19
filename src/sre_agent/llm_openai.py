@@ -137,6 +137,8 @@ def _input_items(conversation: Conversation) -> list[dict[str, Any]]:
     return items
 
 
-def make_openai_client(model: str) -> OpenAIClient:
+def make_openai_client(
+    model: str, timeout_seconds: float = 60.0, max_retries: int = 2
+) -> OpenAIClient:
     # The SDK reads OPENAI_API_KEY itself; this code never touches the key.
-    return OpenAIClient(model, openai.OpenAI())
+    return OpenAIClient(model, openai.OpenAI(timeout=timeout_seconds, max_retries=max_retries))

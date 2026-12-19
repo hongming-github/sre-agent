@@ -117,3 +117,28 @@ def test_factory_picks_adapter_by_provider(monkeypatch: pytest.MonkeyPatch) -> N
     )
     client = make_llm_client(openai_cfg)
     assert (client.provider, client.model) == ("openai", "gpt-6-luna")
+
+
+def test_new_llm_tunables_have_defaults_and_are_in_config_yaml() -> None:
+    cfg = load_config(REPO_ROOT / "config.yaml")
+    assert cfg.llm.max_output_tokens == 4000
+    assert cfg.llm.timeout_seconds == 60
+    assert cfg.llm.max_retries == 2
+
+
+@pytest.mark.parametrize(
+    "provider,model", [("anthropic", "claude-haiku-5-5"), ("openai", "gpt-6-luna")]
+)
+def test_factory_plumbs_timeout_and_retries(
+    monkeypatch: pytest.MonkeyPatch, provider: str, model: str
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    cfg = load_config(REPO_ROOT / "config.yaml")
+    llm = cfg.llm.model_copy(
+        update={"provider": provider, "model": model, "timeout_seconds": 12.5, "max_retries": 4}
+    )
+    client = make_llm_client(cfg.model_copy(update={"llm": llm}))
+    sdk = client._client  # type: ignore[attr-defined]
+    assert sdk.timeout == 12.5
+    assert sdk.max_retries == 4

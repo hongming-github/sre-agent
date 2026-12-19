@@ -45,6 +45,9 @@ class LLM(_Model):
     model: str = "claude-haiku-5-5"
     max_tool_calls: Annotated[int, Field(ge=1, le=20)] = 8
     max_input_tokens_per_pr: PositiveInt = 60000
+    max_output_tokens: PositiveInt = 4000  # per call
+    timeout_seconds: Annotated[float, Field(gt=0)] = 60.0
+    max_retries: Annotated[int, Field(ge=0, le=5)] = 2
     prices: dict[str, ModelPrice]
 
     @model_validator(mode="after")

@@ -151,7 +151,9 @@ def make_llm_client(config: Config) -> LLMClient:
     if config.llm.provider == "anthropic":
         from sre_agent.llm_anthropic import make_anthropic_client
 
-        return make_anthropic_client(config.llm.model)
+        return make_anthropic_client(
+            config.llm.model, config.llm.timeout_seconds, config.llm.max_retries
+        )
     from sre_agent.llm_openai import make_openai_client
 
-    return make_openai_client(config.llm.model)
+    return make_openai_client(config.llm.model, config.llm.timeout_seconds, config.llm.max_retries)

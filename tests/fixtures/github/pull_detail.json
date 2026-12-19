@@ -1,0 +1,27 @@
+{
+  "url": "https://api.github.com/repos/o/a/pulls/7",
+  "id": 1234567890,
+  "number": 7,
+  "state": "open",
+  "locked": false,
+  "title": "Bump next from 16.5.1 to 16.5.2",
+  "user": {"login": "dependabot[bot]", "id": 49699333, "type": "Bot"},
+  "body": "Bumps next. Fixes GHSA-aaaa-aaaa-aaaa.",
+  "created_at": "2026-12-11T01:00:00Z",
+  "updated_at": "2026-12-11T02:00:00Z",
+  "closed_at": null,
+  "merged_at": null,
+  "merge_commit_sha": null,
+  "head": {
+    "label": "o:dependabot/npm_and_yarn/next-16.5.2",
+    "ref": "dependabot/npm_and_yarn/next-16.5.2",
+    "sha": "1111111111111111111111111111111111111111",
+    "repo": {"full_name": "o/a"}
+  },
+  "base": {"label": "o:main", "ref": "main", "sha": "2222222222222222222222222222222222222222"},
+  "merged": false,
+  "mergeable": true,
+  "mergeable_state": "clean",
+  "merged_by": null,
+  "commits": 1
+}

@@ -6,6 +6,8 @@ Behaviour comes from the REST docs, https://docs.github.com/en/rest :
   (302 with a Location header to a short-lived download URL)
 """
 
+import json
+
 import httpx
 import pytest
 
@@ -124,3 +126,50 @@ def test_get_text_error_status() -> None:
     with pytest.raises(GitHubError) as exc:
         make(httpx.MockTransport(handler)).get_text("/repos/o/r/actions/jobs/1/logs")
     assert exc.value.status == 410
+
+
+# -- writes: PUT / PATCH / POST ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("verb", "status"), [("put", 200), ("patch", 200), ("post", 201), ("post", 200)]
+)
+def test_write_verbs_send_json_and_auth(verb: str, status: int) -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json={"sha": "abc"})
+
+    client = make(httpx.MockTransport(handler))
+    result = getattr(client, f"{verb}_json")("/repos/o/r/x", {"k": "v"})
+    assert result == {"sha": "abc"}
+    assert seen[0].method == verb.upper()
+    assert json.loads(seen[0].content) == {"k": "v"}
+    assert seen[0].headers["authorization"] == f"Bearer {TOKEN}"
+    assert seen[0].headers["accept"] == "application/vnd.github+json"
+
+
+@pytest.mark.parametrize("verb", ["put", "patch", "post"])
+@pytest.mark.parametrize("status", [302, 404, 405, 409, 422, 500])
+def test_write_verbs_raise_on_error_status_without_body_or_token(verb: str, status: int) -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, text=f"secret body {TOKEN}", headers={"Location": "http://x"})
+
+    client = make(httpx.MockTransport(handler))
+    with pytest.raises(GitHubError) as err:
+        getattr(client, f"{verb}_json")("/repos/o/r/x", {})
+    assert err.value.status == status
+    assert err.value.path == "/repos/o/r/x"
+    assert TOKEN not in str(err.value) and "secret body" not in str(err.value)
+
+
+@pytest.mark.parametrize("verb", ["put", "patch", "post"])
+def test_write_verbs_map_transport_error_to_status_zero(verb: str) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("boom", request=request)
+
+    client = make(httpx.MockTransport(handler))
+    with pytest.raises(GitHubError) as err:
+        getattr(client, f"{verb}_json")("/repos/o/r/x", {})
+    assert err.value.status == 0

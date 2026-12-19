@@ -100,8 +100,12 @@ def _messages(conversation: Conversation) -> list[Any]:
     return messages
 
 
-def make_anthropic_client(model: str) -> AnthropicClient:
+def make_anthropic_client(
+    model: str, timeout_seconds: float = 60.0, max_retries: int = 2
+) -> AnthropicClient:
     # No arguments on purpose: in GitHub Actions the SDK authenticates through
     # Workload Identity Federation from ANTHROPIC_* environment variables, and
     # this code never reads or logs a key.
-    return AnthropicClient(model, anthropic.Anthropic())
+    return AnthropicClient(
+        model, anthropic.Anthropic(timeout=timeout_seconds, max_retries=max_retries)
+    )

@@ -61,6 +61,36 @@ class GitHubClient:
         except httpx.HTTPError as exc:
             raise GitHubError(0, path) from exc
 
+    def _send(self, method: str, path: str, body: dict[str, Any]) -> Any:
+        try:
+            resp = self._http.request(
+                method,
+                self._base + path,
+                json=body,
+                headers=self._headers(),
+                timeout=self._settings.timeout_seconds,
+                follow_redirects=False,
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError(0, path) from exc
+        if resp.status_code not in (200, 201):  # 201: created (comments)
+            raise GitHubError(resp.status_code, path)
+        try:
+            return resp.json()
+        except ValueError:
+            # The write succeeded; an unreadable body must not look like a failure
+            # (a merge that happened would be reported as failed).
+            return {}
+
+    def put_json(self, path: str, body: dict[str, Any]) -> Any:
+        return self._send("PUT", path, body)
+
+    def patch_json(self, path: str, body: dict[str, Any]) -> Any:
+        return self._send("PATCH", path, body)
+
+    def post_json(self, path: str, body: dict[str, Any]) -> Any:
+        return self._send("POST", path, body)
+
     def get_json(self, path: str, params: dict[str, Any] | None = None) -> Any:
         resp = self._request(self._base + path, path, params)
         if resp.status_code != 200:

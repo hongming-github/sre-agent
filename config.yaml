@@ -20,6 +20,9 @@ llm:
   model: claude-haiku-5-5
   max_tool_calls: 8
   max_input_tokens_per_pr: 60000
+  max_output_tokens: 4000  # per call
+  timeout_seconds: 60
+  max_retries: 2
   # USD per million tokens, checked 2026-12-19
   prices:
     # Cache read is 0.1x and cache write (5 min) 1.25x of the input price on Anthropic.

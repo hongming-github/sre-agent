@@ -1,0 +1,48 @@
+name: explain-once
+
+# Manual only: one real explainer run on a fixture PR (plan task 13c). Calls the
+# GitHub API (read-only) and the configured LLM; writes nothing to the database.
+on:
+  workflow_dispatch:
+    inputs:
+      fixture:
+        description: Fixture JSON path
+        default: tests/fixtures/explain/next_middleware.json
+      repo_index:
+        description: Repo index in config.yaml
+        default: "1"
+      head_sha:
+        description: Head commit SHA (40 hex) that read_file should read
+        required: true
+
+permissions:
+  contents: read
+  # Needed to request the GitHub OIDC token used for Anthropic WIF.
+  id-token: write
+
+jobs:
+  explain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Fetch GitHub OIDC token for Anthropic
+        run: |
+          curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$RUNNER_TEMP/gha-jwt"
+      - name: Explain one PR
+        # The script prints only the verdict, counts, tokens and cost (no summary,
+        # paths or notes), because Actions logs of this public repo are public.
+        # Never set SRE_SHOW_DETAILS here.
+        run: uv run python scripts/explain_once.py "$FIXTURE" "$REPO_INDEX" "$HEAD_SHA"
+        env:
+          FIXTURE: ${{ inputs.fixture }}
+          REPO_INDEX: ${{ inputs.repo_index }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          SRE_GITHUB_TOKEN: ${{ secrets.SRE_GITHUB_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/gha-jwt
