@@ -22,8 +22,12 @@ llm:
   max_input_tokens_per_pr: 60000
   # USD per million tokens, checked 2026-12-19
   prices:
-    claude-haiku-5-5: {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50}
-    gpt-6-luna: {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50}
+    # Cache read is 0.1x and cache write (5 min) 1.25x of the input price on Anthropic.
+    claude-haiku-5-5:
+      {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50, cache_read_per_mtok_usd: 0.01, cache_write_per_mtok_usd: 0.125}
+    # Cached input $0.01 per 1M tokens, from OpenAI's pricing page, checked 2026-12-19.
+    # No cache-write price is listed, so writes are billed at the input price.
+    gpt-6-luna: {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50, cache_read_per_mtok_usd: 0.01}
 
 explainer:
   refused_path_globs:
@@ -38,6 +42,7 @@ explainer:
     - "**/id_rsa*"
     - "**/*secret*"
   max_file_bytes: 100000
+  max_search_results: 20
 
 database:
   url_env: SRE_DATABASE_URL

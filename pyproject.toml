@@ -5,7 +5,9 @@ description = "Phase 1 security agent: explains Dependabot PRs on Telegram and m
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.23.0",
     "httpx>=0.29.0",
+    "openai>=3.74.1",
     "psycopg[binary]>=3.3.10",
     "pydantic>=2.7",
     "pyyaml>=6",
@@ -17,6 +19,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "types-PyYAML",
+    "httpx2>=2.18.1",
 ]
 
 [build-system]

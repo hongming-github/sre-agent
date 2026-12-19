@@ -13,7 +13,7 @@ Last updated: 2026-12-19
 
 - Task 2 done 2026-12-19: secrets SRE_GITHUB_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, OPENAI_API_KEY; Claude via Workload Identity Federation (rule pinned to sre-agent main, any event, 10-minute tokens, workspace `sre-agent` with spend limit), 4 ids as Actions variables. `verify-credentials` workflow (manual) all PASS; Dependabot alerts endpoint returns 403 on all three repos, expected until task 4 (if it persists after task 4, the PAT is missing the Dependabot alerts permission).
 - Reminder: the fine-grained PAT expires about 2027-03-19 (90 days); rotate before then.
-- Note: verify-credentials installs `anthropic` unpinned via `uv run --with`; switch to the locked dependency once task 13p adds it.
+- Note (resolved with task 13p): verify-credentials now uses the locked `anthropic` dependency.
 
 - Task 4 done 2026-12-19: Dependabot alerts and security updates enabled on all three site repos (no dependabot.yml, so no version updates). Right after enabling: 0 open alerts and 0 Dependabot PRs on each; the first scan may still have been running. The credential check now PASSes the Dependabot alerts endpoint, so the PAT permission is correct.
 
@@ -28,5 +28,10 @@ Last updated: 2026-12-19
   - Vercel serves every uploaded file as a static asset (it served HANDOFF.md and docs). Added `.vercelignore` for docs, tests, scripts, .github, HANDOFF. README.md must stay: pyproject's `readme` field makes the hatchling build fail without it (first try excluded it and the deploy failed). `config.yaml` and `src/` stay public, which is fine because the repo is public and they hold no secrets; never put secrets in files in this repo.
   - No Vercel env vars yet; they are added in task 20.
 
-- Next: tasks 12 (notify dedupe), 13a (read-only tools), 13p (LLM interface), 18 (guard). None needs owner input.
+- Tasks 12, 13a, 13p, 18 done 2026-12-19. Full suite 350 passed with a throwaway Postgres (307 + 43 skipped without it).
+  - New deps: `anthropic`, `openai` (runtime), `httpx2` (dev). Both SDKs are built on httpx2 and reject an `httpx.Client`, so LLM adapter tests use `httpx2.MockTransport` (tests/llm_fakes.py); the GitHub client stays on httpx.
+  - OpenAI adapter uses the Responses API with `store=False` and encrypted reasoning replay; replaying reasoning items under store=False is only tested against a recorded fixture. Check it on the first real eval run (task 21).
+  - `PRSnapshot.repo` must be built as exactly `owner/name` from config in task 19, since `check_pr` compares strings.
+  - `ToolCall.arguments_error` is set when OpenAI sends malformed arguments; task 13b answers such a call with an error result.
+- Next: tasks 13b (explainer loop) and 13c (output checks, fallback, llm_runs); 19 (actions) can run alongside. None needs owner input.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

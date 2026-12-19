@@ -130,3 +130,20 @@ def test_real_config_has_github_and_ci_sections() -> None:
 def test_github_per_page_out_of_range_rejected(tmp_path: Path, per_page: int) -> None:
     with pytest.raises(ValidationError):
         load_config(write(tmp_path, {**MINIMAL, "github": {"per_page": per_page}}))
+
+
+def test_cache_prices_default_to_none_and_search_cap_defaults(tmp_path: Path) -> None:
+    cfg = load_config(write(tmp_path, MINIMAL))
+    price = cfg.llm.prices["claude-haiku-5-5"]
+    assert price.cache_read_per_mtok_usd is None
+    assert price.cache_write_per_mtok_usd is None
+    assert cfg.explainer.max_search_results == 20
+
+
+def test_real_config_has_cache_prices_and_search_cap() -> None:
+    cfg = load_config(REPO_ROOT / "config.yaml")
+    haiku = cfg.llm.prices["claude-haiku-5-5"]
+    assert haiku.cache_read_per_mtok_usd == 0.01
+    assert haiku.cache_write_per_mtok_usd == 0.125
+    assert cfg.llm.prices["gpt-6-luna"].cache_read_per_mtok_usd == 0.01
+    assert cfg.explainer.max_search_results == 20

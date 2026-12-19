@@ -1,0 +1,12 @@
+{
+  "id": "msg_01Aq9w938a90dw8q",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-haiku-5-5",
+  "content": [
+    {"type": "text", "text": "Exposed: proxy.ts line 3 gates every route on the session cookie."}
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {"input_tokens": 40, "output_tokens": 30, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1000}
+}

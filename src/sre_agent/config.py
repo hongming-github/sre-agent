@@ -35,6 +35,9 @@ class Telegram(_Model):
 class ModelPrice(_Model):
     input_per_mtok_usd: Annotated[float, Field(ge=0)]
     output_per_mtok_usd: Annotated[float, Field(ge=0)]
+    # None means "bill at the input price", which overestimates and never underestimates.
+    cache_read_per_mtok_usd: Annotated[float, Field(ge=0)] | None = None
+    cache_write_per_mtok_usd: Annotated[float, Field(ge=0)] | None = None
 
 
 class LLM(_Model):
@@ -69,6 +72,7 @@ class Explainer(_Model):
         )
     )
     max_file_bytes: PositiveInt = 100000
+    max_search_results: PositiveInt = 20
 
 
 class Database(_Model):
