@@ -15,6 +15,8 @@ Last updated: 2026-12-19
 - Reminder: the fine-grained PAT expires about 2027-03-19 (90 days); rotate before then.
 - Note: verify-credentials installs `anthropic` unpinned via `uv run --with`; switch to the locked dependency once task 13p adds it.
 
+- Task 4 done 2026-12-19: Dependabot alerts and security updates enabled on all three site repos (no dependabot.yml, so no version updates). Right after enabling: 0 open alerts and 0 Dependabot PRs on each; the first scan may still have been running. The credential check now PASSes the Dependabot alerts endpoint, so the PAT permission is correct.
+
 ## Next
-- Next: task 3 (Vercel Python spike, needs owner to create the Vercel project; no custom domain, the default vercel.app URL is used) and task 4 (enable Dependabot alerts and security updates on the three site repos, needs owner approval). Both can start now.
+- Next: task 3 (Vercel Python spike, needs owner to create the Vercel project; no custom domain, the default vercel.app URL is used) and tasks 5 to 8 (Vercel automation bypass, build and smoke workflows in the three site repos).
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

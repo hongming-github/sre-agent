@@ -38,7 +38,7 @@ Steps marked **[you]** involve creating credentials or changing account settings
 
 ### B. Site repos (each item done for all three repos; parallelizable with C)
 
-- [ ] 4. **[you approve]** Enable Dependabot alerts and security updates on the three repos (`gh api` PUT on `vulnerability-alerts` and `automated-security-fixes`). No `dependabot.yml` version updates. — verify: `gh api` GET on both endpoints returns enabled for each repo. (depends on: none)
+- [x] 4. (Done 2026-12-19, owner approved; all three return enabled; check run https://github.com/hongming-github/sre-agent/actions/runs/50490294961 now PASSes Dependabot alerts.) **[you approve]** Enable Dependabot alerts and security updates on the three repos (`gh api` PUT on `vulnerability-alerts` and `automated-security-fixes`). No `dependabot.yml` version updates. — verify: `gh api` GET on both endpoints returns enabled for each repo. (depends on: none)
 - [ ] 5. **[you]** In each Vercel project, enable "Protection Bypass for Automation" and save the secret as a repo Actions secret, so Playwright can open protected preview URLs. — verify: `curl` with the bypass header on a preview URL returns 200, without it returns 401. (depends on: none)
 - [ ] 6. Add `build` workflow on `pull_request`: `npm ci`, existing lint/typecheck scripts (xploreurself-home: lint; WhatToEat: typecheck), `npm run build`. Job name fixed as `build` so the agent can read it. — verify: a no-op PR in each repo shows a green `build` check; a PR with a deliberate type error shows red. (depends on: none)
 - [ ] 7. Add Playwright smoke harness (`smoke/` folder, page list in `smoke/pages.json`). — verify: runs green locally against the production URL of each site. (depends on: none)
