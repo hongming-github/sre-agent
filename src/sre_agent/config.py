@@ -77,6 +77,25 @@ class Database(_Model):
     schema_name: str = Field(default="sre", alias="schema")
 
 
+class GitHub(_Model):
+    api_url: str = "https://api.github.com"
+    token_env: str = "SRE_GITHUB_TOKEN"
+    # Pinned so a GitHub-side default change cannot alter response shapes under us.
+    api_version: str = "2022-11-28"
+    timeout_seconds: Annotated[float, Field(gt=0)] = 20.0
+    per_page: Annotated[int, Field(ge=1, le=100)] = 100  # GitHub's maximum is 100
+
+
+class Ci(_Model):
+    # Workflow names as set in the site repos' build.yml / smoke.yml (plan tasks 5 to 8).
+    build_workflow: str = "build"
+    smoke_workflow: str = "smoke"
+    # Vercel names preview deployments "Preview" / "Preview - <project>".
+    preview_environment_prefix: str = "Preview"
+    max_error_lines: PositiveInt = 5
+    max_error_line_chars: PositiveInt = 300
+
+
 class Config(_Model):
     # tuple, not list: frozen=True only blocks attribute assignment, and the
     # repo order must not change at runtime (callback_data uses the index).
@@ -86,6 +105,8 @@ class Config(_Model):
     llm: LLM
     explainer: Explainer = Explainer()
     database: Database = Database()
+    github: GitHub = GitHub()
+    ci: Ci = Ci()
 
     @model_validator(mode="after")
     def _repos_unique(self) -> Self:

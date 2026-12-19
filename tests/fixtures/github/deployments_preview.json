@@ -1,0 +1,22 @@
+[
+ {
+  "id": 902,
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "ref": "dependabot/npm_and_yarn/next-16.5.2",
+  "task": "deploy",
+  "environment": "Production",
+  "created_at": "2026-12-19T01:03:00Z",
+  "updated_at": "2026-12-19T01:03:00Z",
+  "statuses_url": "https://api.github.com/repos/o/r/deployments/902/statuses"
+ },
+ {
+  "id": 901,
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "ref": "dependabot/npm_and_yarn/next-16.5.2",
+  "task": "deploy",
+  "environment": "Preview",
+  "created_at": "2026-12-19T01:01:00Z",
+  "updated_at": "2026-12-19T01:01:00Z",
+  "statuses_url": "https://api.github.com/repos/o/r/deployments/901/statuses"
+ }
+]

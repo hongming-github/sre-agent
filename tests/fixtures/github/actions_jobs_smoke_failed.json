@@ -1,0 +1,46 @@
+{
+ "total_count": 1,
+ "jobs": [
+  {
+   "id": 6001,
+   "run_id": 5002,
+   "name": "smoke",
+   "status": "completed",
+   "conclusion": "failure",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-19T01:06:00Z",
+     "completed_at": "2026-12-19T01:06:30Z"
+    },
+    {
+     "name": "Install dependencies",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-19T01:06:00Z",
+     "completed_at": "2026-12-19T01:06:30Z"
+    },
+    {
+     "name": "Run smoke tests",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 3,
+     "started_at": "2026-12-19T01:06:00Z",
+     "completed_at": "2026-12-19T01:06:30Z"
+    },
+    {
+     "name": "Post Run actions/checkout",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4,
+     "started_at": "2026-12-19T01:06:00Z",
+     "completed_at": "2026-12-19T01:06:30Z"
+    }
+   ]
+  }
+ ]
+}

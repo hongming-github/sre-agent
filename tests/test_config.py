@@ -110,3 +110,23 @@ def test_invalid_heartbeat_weekday_rejected(tmp_path: Path) -> None:
 
 def test_load_config_returns_config_type(tmp_path: Path) -> None:
     assert isinstance(load_config(write(tmp_path, MINIMAL)), Config)
+
+
+def test_github_and_ci_defaults(tmp_path: Path) -> None:
+    cfg = load_config(write(tmp_path, MINIMAL))
+    assert cfg.github.per_page == 100
+    assert cfg.github.token_env == "SRE_GITHUB_TOKEN"
+    assert (cfg.ci.build_workflow, cfg.ci.smoke_workflow) == ("build", "smoke")
+    assert cfg.ci.preview_environment_prefix == "Preview"
+
+
+def test_real_config_has_github_and_ci_sections() -> None:
+    cfg = load_config(REPO_ROOT / "config.yaml")
+    assert cfg.github.api_version == "2022-11-28"
+    assert cfg.ci.max_error_lines == 5
+
+
+@pytest.mark.parametrize("per_page", [0, 101])
+def test_github_per_page_out_of_range_rejected(tmp_path: Path, per_page: int) -> None:
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, {**MINIMAL, "github": {"per_page": per_page}}))

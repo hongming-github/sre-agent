@@ -28,5 +28,5 @@ Last updated: 2026-12-19
   - Vercel serves every uploaded file as a static asset (it served HANDOFF.md and docs). Added `.vercelignore` for docs, tests, scripts, .github, HANDOFF. README.md must stay: pyproject's `readme` field makes the hatchling build fail without it (first try excluded it and the deploy failed). `config.yaml` and `src/` stay public, which is fine because the repo is public and they hold no secrets; never put secrets in files in this repo.
   - No Vercel env vars yet; they are added in task 20.
 
-- Next: tasks 10 (collector) and 11 (CI and preview lookup), then 12, 13a, 13p, 18. None needs owner input.
+- Next: tasks 12 (notify dedupe), 13a (read-only tools), 13p (LLM interface), 18 (guard). None needs owner input.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

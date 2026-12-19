@@ -1,0 +1,8 @@
+﻿2026-12-19T01:06:00.1000000Z ##[group]Run npx playwright test
+2026-12-19T01:06:00.1000001Z npx playwright test
+2026-12-19T01:06:00.1000002Z ##[endgroup]
+2026-12-19T01:06:20.2000000Z Running 4 tests using 1 worker
+2026-12-19T01:06:29.3000000Z   1) pages.spec.ts:12:5 > home renders
+2026-12-19T01:06:29.4000000Z ##[error]Error: expected text 'Welcome' not found
+2026-12-19T01:06:29.5000000Z ##[error]    at pages.spec.ts:12
+2026-12-19T01:06:30.0000000Z ##[error]Process completed with exit code 1.

@@ -1,0 +1,486 @@
+[
+ {
+  "number": 1,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "next"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": "runtime",
+   "relationship": "direct"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-aaaa-aaaa-aaaa",
+   "cve_id": "CVE-2026-0001",
+   "summary": "next issue GHSA-aaaa-aaaa-aaaa",
+   "description": "d",
+   "severity": "high",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-aaaa-aaaa-aaaa"
+    },
+    {
+     "type": "CVE",
+     "value": "CVE-2026-0001"
+    }
+   ],
+   "published_at": "2026-12-02T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "next"
+     },
+     "severity": "high",
+     "vulnerable_version_range": "< 16.5.2",
+     "first_patched_version": {
+      "identifier": "16.5.2"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "next"
+   },
+   "severity": "high",
+   "vulnerable_version_range": "< 16.5.2",
+   "first_patched_version": {
+    "identifier": "16.5.2"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/1",
+  "html_url": "https://github.com/o/r/security/dependabot/1",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 2,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "braces"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": "runtime",
+   "relationship": "transitive"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-bbbb-bbbb-bbbb",
+   "cve_id": "CVE-2026-0002",
+   "summary": "braces issue GHSA-bbbb-bbbb-bbbb",
+   "description": "d",
+   "severity": "medium",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-bbbb-bbbb-bbbb"
+    },
+    {
+     "type": "CVE",
+     "value": "CVE-2026-0002"
+    }
+   ],
+   "published_at": "2026-12-03T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "braces"
+     },
+     "severity": "medium",
+     "vulnerable_version_range": "< 3.0.3",
+     "first_patched_version": {
+      "identifier": "3.0.3"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "braces"
+   },
+   "severity": "medium",
+   "vulnerable_version_range": "< 3.0.3",
+   "first_patched_version": {
+    "identifier": "3.0.3"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/2",
+  "html_url": "https://github.com/o/r/security/dependabot/2",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 3,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "braces"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": "development",
+   "relationship": "unknown"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-cccc-cccc-cccc",
+   "cve_id": null,
+   "summary": "braces issue GHSA-cccc-cccc-cccc",
+   "description": "d",
+   "severity": "critical",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-cccc-cccc-cccc"
+    }
+   ],
+   "published_at": "2026-12-04T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "braces"
+     },
+     "severity": "critical",
+     "vulnerable_version_range": "< 3.0.3",
+     "first_patched_version": {
+      "identifier": "3.0.3"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "braces"
+   },
+   "severity": "critical",
+   "vulnerable_version_range": "< 3.0.3",
+   "first_patched_version": {
+    "identifier": "3.0.3"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/3",
+  "html_url": "https://github.com/o/r/security/dependabot/3",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 4,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "esbuild"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": "development",
+   "relationship": "direct"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-dddd-dddd-dddd",
+   "cve_id": "CVE-2026-0004",
+   "summary": "esbuild issue GHSA-dddd-dddd-dddd",
+   "description": "d",
+   "severity": "low",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-dddd-dddd-dddd"
+    },
+    {
+     "type": "CVE",
+     "value": "CVE-2026-0004"
+    }
+   ],
+   "published_at": "2026-12-05T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "esbuild"
+     },
+     "severity": "low",
+     "vulnerable_version_range": "<= 0.24.2",
+     "first_patched_version": {
+      "identifier": "0.25.0"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "esbuild"
+   },
+   "severity": "low",
+   "vulnerable_version_range": "<= 0.24.2",
+   "first_patched_version": {
+    "identifier": "0.25.0"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/4",
+  "html_url": "https://github.com/o/r/security/dependabot/4",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 5,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "@next/env"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": null,
+   "relationship": null
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-eeee-eeee-eeee",
+   "cve_id": null,
+   "summary": "@next/env issue GHSA-eeee-eeee-eeee",
+   "description": "d",
+   "severity": "high",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-eeee-eeee-eeee"
+    }
+   ],
+   "published_at": "2026-12-06T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "@next/env"
+     },
+     "severity": "high",
+     "vulnerable_version_range": "< 16.5.2",
+     "first_patched_version": {
+      "identifier": "16.5.2"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "@next/env"
+   },
+   "severity": "high",
+   "vulnerable_version_range": "< 16.5.2",
+   "first_patched_version": {
+    "identifier": "16.5.2"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/5",
+  "html_url": "https://github.com/o/r/security/dependabot/5",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 6,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "postcss"
+   },
+   "manifest_path": "smoke/package-lock.json",
+   "scope": "runtime",
+   "relationship": "direct"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-ffff-ffff-ffff",
+   "cve_id": null,
+   "summary": "postcss issue GHSA-ffff-ffff-ffff",
+   "description": "d",
+   "severity": "medium",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-ffff-ffff-ffff"
+    }
+   ],
+   "published_at": "2026-12-07T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "postcss"
+     },
+     "severity": "medium",
+     "vulnerable_version_range": "< 8.4.31",
+     "first_patched_version": {
+      "identifier": "8.4.31"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "postcss"
+   },
+   "severity": "medium",
+   "vulnerable_version_range": "< 8.4.31",
+   "first_patched_version": {
+    "identifier": "8.4.31"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/6",
+  "html_url": "https://github.com/o/r/security/dependabot/6",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 7,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "postcss"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": "runtime",
+   "relationship": "direct"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-gggg-gggg-gggg",
+   "cve_id": null,
+   "summary": "postcss issue GHSA-gggg-gggg-gggg",
+   "description": "d",
+   "severity": "medium",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-gggg-gggg-gggg"
+    }
+   ],
+   "published_at": "2026-12-08T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "postcss"
+     },
+     "severity": "medium",
+     "vulnerable_version_range": "< 8.4.31",
+     "first_patched_version": {
+      "identifier": "8.4.31"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "postcss"
+   },
+   "severity": "medium",
+   "vulnerable_version_range": "< 8.4.31",
+   "first_patched_version": {
+    "identifier": "8.4.31"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/7",
+  "html_url": "https://github.com/o/r/security/dependabot/7",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ },
+ {
+  "number": 8,
+  "state": "open",
+  "dependency": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "minimist"
+   },
+   "manifest_path": "package-lock.json",
+   "scope": "runtime",
+   "relationship": "direct"
+  },
+  "security_advisory": {
+   "ghsa_id": "GHSA-hhhh-hhhh-hhhh",
+   "cve_id": null,
+   "summary": "minimist issue GHSA-hhhh-hhhh-hhhh",
+   "description": "d",
+   "severity": "low",
+   "identifiers": [
+    {
+     "type": "GHSA",
+     "value": "GHSA-hhhh-hhhh-hhhh"
+    }
+   ],
+   "published_at": "2026-12-09T00:00:00Z",
+   "updated_at": "2026-12-09T00:00:00Z",
+   "withdrawn_at": null,
+   "vulnerabilities": [
+    {
+     "package": {
+      "ecosystem": "npm",
+      "name": "minimist"
+     },
+     "severity": "low",
+     "vulnerable_version_range": "< 1.2.6",
+     "first_patched_version": {
+      "identifier": "1.2.6"
+     }
+    }
+   ]
+  },
+  "security_vulnerability": {
+   "package": {
+    "ecosystem": "npm",
+    "name": "minimist"
+   },
+   "severity": "low",
+   "vulnerable_version_range": "< 1.2.6",
+   "first_patched_version": {
+    "identifier": "1.2.6"
+   }
+  },
+  "url": "https://api.github.com/repos/o/r/dependabot/alerts/8",
+  "html_url": "https://github.com/o/r/security/dependabot/8",
+  "created_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-09T00:00:00Z",
+  "dismissed_at": null,
+  "fixed_at": null
+ }
+]
