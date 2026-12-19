@@ -9,11 +9,12 @@ repos:
   - {owner: hongming-github, name: Exam-Preparation}
 
 schedule:
-  cron: "0 0 * * *"  # 08:00 Asia/Singapore
-  heartbeat_weekday: MON
+  cron: "0 2 * * *"  # 10:00 Asia/Singapore (02:00 UTC)
+  heartbeat_weekday: SUN
 
 telegram:
   chat_id_env: TELEGRAM_CHAT_ID
+  token_env: TELEGRAM_BOT_TOKEN
 
 llm:
   provider: anthropic
@@ -65,3 +66,11 @@ ci:
   preview_environment_prefix: Preview
   max_error_lines: 5
   max_error_line_chars: 300
+
+deploy:
+  lookback_hours: 48  # a late or missed daily run still covers yesterday's merges
+  production_environment: Production  # Vercel's production environment name
+
+daily:
+  github_retry_attempts: 3  # including the first try
+  github_retry_base_seconds: 2.0  # doubles after each failed try

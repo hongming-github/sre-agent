@@ -45,5 +45,12 @@ Last updated: 2026-12-19
   - Automatic caching writes the growing prefix every turn; reads were small. Compare with caching off in task 21 before deciding.
 - Task 14 done 2026-12-19 (455 passed, 43 DB tests skipped locally). Snapshots: `UPDATE_SNAPSHOTS=1 uv run pytest tests/test_formatter.py` rewrites them; read the diff before committing.
   - For task 20: `format_outcome` needs the HTML exactly as sent. The text in a Telegram callback has its formatting stripped, so rebuild the message (or store its HTML) rather than reuse `callback_query.message.text`.
-- Next: task 21 (golden-set eval): estimate cost first and get the owner's go-ahead. Then 15 to 17 (daily runner, deploy report, daily.yml) and 20.
+- Tasks 15, 16 done and 17 written 2026-12-19 (526 passed, 43 DB tests skipped locally). Owner changes: daily run 10:00 SGT (cron `0 2 * * *`), heartbeat on Sunday only when nothing else was sent (PRD Open Questions 1 and 2 updated).
+  - New: `telegram.py` (bot client, errors never carry the token or URL), `retry.py` (backoff on 0/403/429/5xx), `deploy_report.py`, `daily.py` (`python -m sre_agent.daily`), `.github/workflows/daily.yml`.
+  - Pending CI: the PR is skipped for the day, so a PR whose smoke never finishes is never messaged; `missing_smoke` does get a message (no buttons).
+  - A merge with no production deployment yet, or still building, is re-reported each run within the 48 h lookback.
+  - Deploy messages are not in `notifications` (no such kind); the `deployments` table is their dedupe.
+  - A permission 403 is retried like a rate limit (costs about 6 s) before the run reports stage `github`.
+  - Not yet seen live: production deployment lookup (environment name `Production`) and the full daily path with a real PR; both come with task 22.
+- Next: first manual dispatch of daily.yml (task 17 verify), then task 21 (estimate given to owner: about US$0.30) or 20.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

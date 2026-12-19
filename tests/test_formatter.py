@@ -12,9 +12,11 @@ from sre_agent.actions import Outcome
 from sre_agent.callback import decode_callback
 from sre_agent.explainer import ExplainResult
 from sre_agent.formatter import (
+    DeployItem,
     TelegramMessage,
     format_daily_failed,
     format_denied,
+    format_deploy_report,
     format_heartbeat,
     format_outcome,
     format_security_pr,
@@ -374,3 +376,82 @@ def test_severity_marker_in_title_line(severity: str) -> None:
     pr = _pr(advisories=(_advisory(severity=severity),))
     first = format_security_pr(pr, 1, _ci(), None).text.splitlines()[0]
     assert "next" in first and "15.2.1 → 15.2.3" in first
+
+
+# ---- deploy report ---------------------------------------------------------------
+
+
+def _deploys() -> list[DeployItem]:
+    return [
+        DeployItem(
+            repo="hongming-github/WhatToEat",
+            pr_number=7,
+            package="next",
+            to_version="16.5.2",
+            state="success",
+            url="https://whattoeat.vercel.app",
+        ),
+        DeployItem(
+            repo="hongming-github/xploreurself-home",
+            pr_number=3,
+            package="@next/env",
+            to_version=None,
+            state="failed",
+            url="https://vercel.com/o/p/dep_1?a=1&b=2",
+        ),
+        DeployItem(
+            repo="hongming-github/Exam-Preparation",
+            pr_number=9,
+            package="postcss",
+            to_version="8.5.10",
+            state="building",
+            url=None,
+        ),
+    ]
+
+
+def test_deploy_report_snapshot() -> None:
+    assert_snapshot("deploy", TelegramMessage(text=format_deploy_report(_deploys())))
+
+
+def test_deploy_report_is_valid_and_escaped() -> None:
+    items = [
+        DeployItem(
+            repo="o/r<b>",
+            pr_number=1,
+            package="<script>&",
+            to_version='1.0"',
+            state="success",
+            url='https://x.test/?a=1&b="2"',
+        ),
+        DeployItem(
+            repo="o/r",
+            pr_number=2,
+            package="p",
+            to_version="1",
+            state="success",
+            url="javascript:alert(1)",
+        ),
+    ]
+    text = format_deploy_report(items)
+    assert_valid(TelegramMessage(text=text))
+    assert "<script>" not in text
+    assert "javascript:" not in text
+    assert "&amp;" in text
+
+
+def test_deploy_report_caps_long_lists_under_limit() -> None:
+    items = [
+        DeployItem(
+            repo="hongming-github/" + "r" * 80,
+            pr_number=i + 1,
+            package="p" * 100,
+            to_version="1.2.3",
+            state="building",
+            url="https://x.test/" + "a" * 200,
+        )
+        for i in range(100)
+    ]
+    text = format_deploy_report(items)
+    assert_valid(TelegramMessage(text=text))
+    assert "另有" in text

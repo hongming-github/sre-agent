@@ -1,0 +1,46 @@
+name: daily
+
+# Daily run (plan tasks 15 to 17): Dependabot security PRs, one Telegram message
+# per changed PR, deploy report, weekly heartbeat. The cron literal must equal
+# schedule.cron in config.yaml (tests/test_daily.py checks it): 02:00 UTC is
+# 10:00 Asia/Singapore, the same calendar day.
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Needed to request the GitHub OIDC token used for Anthropic WIF.
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Fetch GitHub OIDC token for Anthropic
+        run: |
+          curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$RUNNER_TEMP/gha-jwt"
+      - name: Daily run
+        # Prints counts and cost only (no summaries, paths or titles) and writes
+        # the same to the job summary: Actions logs of this public repo are public.
+        run: uv run python -m sre_agent.daily
+        env:
+          SRE_GITHUB_TOKEN: ${{ secrets.SRE_GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SRE_DATABASE_URL: ${{ secrets.SRE_DATABASE_URL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/gha-jwt

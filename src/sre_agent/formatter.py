@@ -25,7 +25,7 @@ from sre_agent.actions import Outcome, deny_reply
 from sre_agent.callback import encode_callback
 from sre_agent.explainer import ExplainResult
 from sre_agent.guard import Denied
-from sre_agent.models import CiStatus, Explanation, JobConclusion, SecurityPR
+from sre_agent.models import CiStatus, DeploymentState, Explanation, JobConclusion, SecurityPR
 
 _LIMIT = 4096
 _MAX_LINKED_PATH = 150
@@ -266,3 +266,51 @@ def format_heartbeat(open_prs: int) -> str:
     if open_prs == 0:
         return "每日检查正常，没有待处理的安全 PR。"
     return f"每日检查正常，有 {open_prs} 个待处理的安全 PR。"
+
+
+class DeployItem(BaseModel):
+    """One merged PR in the deploy report (no code, summaries or advisory text)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    repo: str
+    pr_number: int
+    package: str
+    to_version: str | None
+    state: DeploymentState
+    url: str | None = None
+
+
+_DEPLOY_STATE = {"success": "部署成功 ✅", "failed": "部署失败 ❌", "building": "还在部署"}
+
+
+def _deploy_line(item: DeployItem) -> str:
+    version = _esc(_cut(item.to_version, 40)) if item.to_version else "未知版本"
+    pr_url = f"https://github.com/{quote(item.repo, safe='/')}/pull/{item.pr_number}"
+    head = (
+        f"{_esc(_cut(item.repo, 60))} · {_link(pr_url, f'PR #{item.pr_number}')} · "
+        f"{_esc(_cut(item.package, 60))} → {version}"
+    )
+    state = _DEPLOY_STATE[item.state]
+    if item.url and item.url.startswith(("https://", "http://")) and len(item.url) <= 300:
+        state += f" {_link(item.url, '打开')}"
+    return f"{head}\n{state}"
+
+
+def format_deploy_report(items: list[DeployItem]) -> str:
+    """One message for every merged PR with something to report; capped to Telegram's limit."""
+    header = "合并后的部署情况"
+    shown: list[str] = []
+    for index, item in enumerate(items):
+        candidate = [*shown, _deploy_line(item)]
+        rest = len(items) - index - 1
+        text = "\n\n".join([header, *candidate])
+        if rest:
+            text += f"\n\n…另有 {rest} 条"
+        if not _fits(text):
+            break
+        shown = candidate
+    text = "\n\n".join([header, *shown])
+    if len(shown) < len(items):
+        text += f"\n\n…另有 {len(items) - len(shown)} 条"
+    return text

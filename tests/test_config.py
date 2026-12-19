@@ -147,3 +147,18 @@ def test_real_config_has_cache_prices_and_search_cap() -> None:
     assert haiku.cache_write_per_mtok_usd == 0.125
     assert cfg.llm.prices["gpt-6-luna"].cache_read_per_mtok_usd == 0.01
     assert cfg.explainer.max_search_results == 20
+
+
+def test_daily_telegram_and_deploy_defaults(tmp_path: Path) -> None:
+    cfg = load_config(write(tmp_path, MINIMAL))
+    assert cfg.telegram.token_env == "TELEGRAM_BOT_TOKEN"
+    assert cfg.deploy.lookback_hours == 48
+    assert cfg.deploy.production_environment == "Production"
+    assert cfg.daily.github_retry_attempts == 3
+    assert cfg.daily.github_retry_base_seconds > 0
+
+
+def test_real_config_sets_daily_sections() -> None:
+    cfg = load_config(REPO_ROOT / "config.yaml")
+    assert cfg.telegram.token_env == "TELEGRAM_BOT_TOKEN"
+    assert cfg.deploy.production_environment == "Production"

@@ -94,8 +94,8 @@ Division of work:
 
 Assumptions are marked; please confirm or correct.
 
-1. Daily run time. Assumed 08:00 Singapore time.
-2. Days with nothing to report. Assumed silent, plus one short heartbeat message each Monday so I can tell the job is alive.
+1. Daily run time. Assumed 08:00 Singapore time. Changed by owner 2026-12-19: 10:00 Singapore time.
+2. Days with nothing to report. Assumed silent, plus one short heartbeat message each Monday so I can tell the job is alive. Changed by owner 2026-12-19: heartbeat on Sunday, only when the run sent nothing else.
 3. What Reject does. Assumed: close the PR with a comment, so Dependabot does not reopen it for the same version.
 4. Merge method. Assumed squash merge.
 5. Smoke test page list per repo. Need from you: which pages matter on each site, or I propose a list after reading the code.

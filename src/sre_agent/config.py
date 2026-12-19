@@ -24,12 +24,13 @@ class RepoRef(_Model):
 
 
 class Schedule(_Model):
-    cron: str = "0 0 * * *"
+    cron: str = "0 2 * * *"  # 10:00 Asia/Singapore
     heartbeat_weekday: Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] = "MON"
 
 
 class Telegram(_Model):
     chat_id_env: str = "TELEGRAM_CHAT_ID"
+    token_env: str = "TELEGRAM_BOT_TOKEN"
 
 
 class ModelPrice(_Model):
@@ -103,6 +104,19 @@ class Ci(_Model):
     max_error_line_chars: PositiveInt = 300
 
 
+class Deploy(_Model):
+    # 48h, not 24h: a late or skipped daily run still covers yesterday's merges.
+    lookback_hours: PositiveInt = 48
+    # Vercel's name for the production environment in GitHub deployments.
+    production_environment: str = "Production"
+
+
+class Daily(_Model):
+    # GitHub retries per call: attempts includes the first try; the delay doubles each time.
+    github_retry_attempts: Annotated[int, Field(ge=1, le=10)] = 3
+    github_retry_base_seconds: Annotated[float, Field(gt=0)] = 2.0
+
+
 class Config(_Model):
     # tuple, not list: frozen=True only blocks attribute assignment, and the
     # repo order must not change at runtime (callback_data uses the index).
@@ -114,6 +128,8 @@ class Config(_Model):
     database: Database = Database()
     github: GitHub = GitHub()
     ci: Ci = Ci()
+    deploy: Deploy = Deploy()
+    daily: Daily = Daily()
 
     @model_validator(mode="after")
     def _repos_unique(self) -> Self:
