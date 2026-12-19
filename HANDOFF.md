@@ -23,6 +23,10 @@ Last updated: 2026-12-19
   - Not verified yet: task 8's "a PR that breaks a page gets red" on a real preview (only checked locally); whether smoke gets the bypass secret on Dependabot-authored PRs (check in task 22).
   - Merged 2026-12-19 (squash; xploreurself-home ffca76b, WhatToEat 62d119f, Exam-Preparation 7afb0ba). Build on main and Vercel production deploys green; live sites return 200. Owner's local checkouts are 1 commit behind origin/main (not pulled).
 
-## Next
-- Next: task 3 (Vercel Python spike, owner creates the Vercel project `sre-agent`; default vercel.app URL), then group C (agent core, tasks 9 onward).
+- Task 3 done 2026-12-19. Vercel project `sre-agent` (Hobby, preset **Other**; the auto-detected Python preset would treat the app as one entrypoint and ignore `api/`). Production URL is **https://sre-agent-rose.vercel.app** (`sre-agent.vercel.app` is someone else's project); this is the URL for `setWebhook` in task 20.
+  - Result: Vercel installs the project from pyproject/uv.lock, so `import sre_agent` works directly (`import_mode: installed`); the `sys.path` fallback in `api/telegram.py` is unused and can be dropped in task 20. Function runs in `sin1` (Resources tab, and `x-vercel-id: sin1::sin1::…` = edge::function). Python 3.12 (Vercel default; pyproject says >=3.12).
+  - Vercel serves every uploaded file as a static asset (it served HANDOFF.md and docs). Added `.vercelignore` for docs, tests, scripts, .github, HANDOFF, README. `config.yaml` and `src/` stay public, which is fine because the repo is public and they hold no secrets; never put secrets in files in this repo.
+  - No Vercel env vars yet; they are added in task 20.
+
+- Next: group C (agent core, tasks 9 onward), starting with 9a (Supabase migrations).
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

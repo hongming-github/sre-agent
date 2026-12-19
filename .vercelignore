@@ -1,0 +1,8 @@
+# Vercel serves every uploaded file as a static asset, and the function only needs
+# api/, src/, config.yaml, pyproject.toml and uv.lock. Keep the rest out of the upload.
+.github/
+docs/
+tests/
+scripts/
+HANDOFF.md
+README.md
