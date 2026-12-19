@@ -17,6 +17,13 @@ Last updated: 2026-12-19
 
 - Task 4 done 2026-12-19: Dependabot alerts and security updates enabled on all three site repos (no dependabot.yml, so no version updates). Right after enabling: 0 open alerts and 0 Dependabot PRs on each; the first scan may still have been running. The credential check now PASSes the Dependabot alerts endpoint, so the PAT permission is correct.
 
+- Tasks 5 to 8 done 2026-12-19. Each site repo has `VERCEL_AUTOMATION_BYPASS_SECRET` and an open PR (`ci/build-and-smoke`, #1 in each) adding `build.yml`, `smoke.yml` and an isolated `smoke/` Playwright project. All checks green: build, smoke (against the Vercel preview, bypass secret working), Vercel.
+  - Lesson: the first push failed everywhere because the apps' tsconfig includes `**/*.ts`, so `tsc` and `next build` (also on Vercel) type-checked `smoke/` without its dependencies. Fixed by excluding `smoke` in each tsconfig (and eslint ignores in xploreurself-home). Local checks had passed only because `smoke/node_modules` existed in the worktree.
+  - Bypass secret is attached only to same-origin requests (`context.route`), verified locally that third-party origins do not receive it.
+  - Not verified yet: task 8's "a PR that breaks a page gets red" on a real preview (only checked locally); whether smoke gets the bypass secret on Dependabot-authored PRs (check in task 22).
+  - The PRs must be merged before Dependabot PRs get build/smoke, because Dependabot branches from main.
+
 ## Next
-- Next: task 3 (Vercel Python spike, needs owner to create the Vercel project; no custom domain, the default vercel.app URL is used) and tasks 5 to 8 (Vercel automation bypass, build and smoke workflows in the three site repos).
+- Owner merges the three `Add build and smoke CI` PRs.
+- Next: task 3 (Vercel Python spike, owner creates the Vercel project `sre-agent`; default vercel.app URL), then group C (agent core, tasks 9 onward).
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
