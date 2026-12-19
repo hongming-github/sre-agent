@@ -38,6 +38,14 @@ ROLE = "sre_agent"
 POOLER_SUFFIX = ".pooler.supabase.com"
 SESSION_PORT = 5432
 # Schemas whose tables the limited role may legitimately see (or that are system).
+# Readable by every role on Supabase, and harmless: the pg_stat_statements
+# extension grants SELECT on its statistics views to PUBLIC, and a role without
+# pg_read_all_stats sees only its own query texts (others show as
+# "<insufficient privilege>"). Changing Supabase's grants could break the
+# dashboard's query performance page, so these are accepted by name. Anything
+# else readable outside sre still fails the check.
+KNOWN_HARMLESS = frozenset({"extensions.pg_stat_statements", "extensions.pg_stat_statements_info"})
+
 SYSTEM_SCHEMAS = ("sre", "pg_catalog", "information_schema", "pg_toast")
 
 
@@ -192,6 +200,12 @@ def verify_limited_role(url: str) -> bool:
     return ok
 
 
+def readable_reason(names: list[str]) -> str | None:
+    """Failure reason for tables the role can read outside sre, or None."""
+    unexpected = [n for n in names if n not in KNOWN_HARMLESS]
+    return "readable: " + ", ".join(unexpected) if unexpected else None
+
+
 def verify_admin_view(admin: psycopg.Connection[Any]) -> bool:
     """Checks 5b: grants to PUBLIC (Supabase has many) must not leak to the role."""
 
@@ -206,9 +220,8 @@ def verify_admin_view(admin: psycopg.Connection[Any]) -> bool:
             " order by 1, 2",
             (list(SYSTEM_SCHEMAS), ROLE),
         ).fetchall()
-        if not rows:
-            return None
-        return "readable: " + ", ".join(f"{s}.{t}" for s, t in rows)
+        names = [f"{s}.{t}" for s, t in rows]
+        return readable_reason(names)
 
     def no_public_create() -> str | None:
         allowed = _one(admin, f"select has_schema_privilege('{ROLE}', 'public', 'CREATE')")

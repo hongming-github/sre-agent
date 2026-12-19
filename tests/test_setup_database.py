@@ -176,3 +176,17 @@ def test_main_asks_for_password_when_uri_has_placeholder(monkeypatch: pytest.Mon
     # Wrong host on purpose: proves the password prompt ran and parsing reached host validation.
     assert setup_database.main([]) == 1
     assert next(answers, None) is None
+
+
+def test_readable_reason_ignores_pg_stat_statements_views() -> None:
+    names = ["extensions.pg_stat_statements", "extensions.pg_stat_statements_info"]
+    assert setup_database.readable_reason(names) is None
+
+
+def test_readable_reason_still_fails_on_anything_else() -> None:
+    names = ["extensions.pg_stat_statements", "auth.users"]
+    assert setup_database.readable_reason(names) == "readable: auth.users"
+
+
+def test_readable_reason_none_when_nothing_readable() -> None:
+    assert setup_database.readable_reason([]) is None
