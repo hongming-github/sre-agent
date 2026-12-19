@@ -21,9 +21,8 @@ Last updated: 2026-12-19
   - Lesson: the first push failed everywhere because the apps' tsconfig includes `**/*.ts`, so `tsc` and `next build` (also on Vercel) type-checked `smoke/` without its dependencies. Fixed by excluding `smoke` in each tsconfig (and eslint ignores in xploreurself-home). Local checks had passed only because `smoke/node_modules` existed in the worktree.
   - Bypass secret is attached only to same-origin requests (`context.route`), verified locally that third-party origins do not receive it.
   - Not verified yet: task 8's "a PR that breaks a page gets red" on a real preview (only checked locally); whether smoke gets the bypass secret on Dependabot-authored PRs (check in task 22).
-  - The PRs must be merged before Dependabot PRs get build/smoke, because Dependabot branches from main.
+  - Merged 2026-12-19 (squash; xploreurself-home ffca76b, WhatToEat 62d119f, Exam-Preparation 7afb0ba). Build on main and Vercel production deploys green; live sites return 200. Owner's local checkouts are 1 commit behind origin/main (not pulled).
 
 ## Next
-- Owner merges the three `Add build and smoke CI` PRs.
 - Next: task 3 (Vercel Python spike, owner creates the Vercel project `sre-agent`; default vercel.app URL), then group C (agent core, tasks 9 onward).
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
