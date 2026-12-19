@@ -68,7 +68,7 @@ Division of work:
 ## Constraints
 
 - Stack: Python with uv for the agent and the callback (Vercel Python function). Daily job on GitHub Actions cron. Must not depend on my Mac being on.
-- Hosting: callback on a subdomain of xploreurself.com via Vercel, DNS on Cloudflare, consistent with existing projects.
+- Hosting: callback on Vercel at the project's default `*.vercel.app` production URL. No custom domain in Phase 1 (decided 2026-12-19): only Telegram calls it, and moving hosts later means one `setWebhook` call.
 - Credentials: one fine-grained GitHub PAT limited to the three repos, with the minimum permissions needed (contents and pull requests read/write, Dependabot alerts read, checks/actions read). Stored only in GitHub Actions secrets and Vercel env vars. Separate Telegram bot token. Anthropic API key, and an OpenAI API key for the model comparison eval. Supabase connection string for a Postgres role limited to schema `sre` (not the service role key). None of these in the repo.
 - Cost: LLM spend is small; target under US$1/month. Each run logs token usage and cost. Supabase on the free tier.
 - Engineering: strict TDD, tunable values (schedule, allowlist, model, page lists, thresholds) in a config file, HANDOFF.md updated each step.
@@ -102,5 +102,5 @@ Assumptions are marked; please confirm or correct.
 6. End-to-end and adversarial testing were not selected in the interview. Assumed anyway: unit tests for every callback check (including a forged callback and a changed head SHA), plus one manual end-to-end run on a throwaway sandbox repo before enabling on the real three. Flag if you want to skip the sandbox run.
 7. Reporting the production deploy outcome. Options: next daily run reports deployments of yesterday's merges (simplest), or Vercel deployment webhook into the callback (real-time, more setup). Assumed the daily-run option.
 8. Golden set pass threshold. Proposed: 100% on the programmatic fact checks, at least 90% on the judge's exposure verdict.
-9. `sre-agent` repo visibility. Assumed public (portfolio), with all secrets in GitHub/Vercel settings. Repo name and subdomain (`sre.xploreurself.com`?) to confirm.
+9. `sre-agent` repo visibility. Assumed public (portfolio), with all secrets in GitHub/Vercel settings. Repo created as `hongming-github/sre-agent`; callback uses the default `*.vercel.app` URL, no custom subdomain.
 10. GitHub Actions minutes. The three site repos are private. Assumed the free 2,000 minutes/month is enough (rough estimate: a few minutes per PR plus about 1 minute per daily run).

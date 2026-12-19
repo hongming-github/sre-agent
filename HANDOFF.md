@@ -16,5 +16,5 @@ Last updated: 2026-12-19
 - Note: verify-credentials installs `anthropic` unpinned via `uv run --with`; switch to the locked dependency once task 13p adds it.
 
 ## Next
-- Next: task 3 (Vercel Python spike, needs owner to create the Vercel project and Cloudflare record) and task 4 (enable Dependabot alerts and security updates on the three site repos, needs owner approval). Both can start now.
+- Next: task 3 (Vercel Python spike, needs owner to create the Vercel project; no custom domain, the default vercel.app URL is used) and task 4 (enable Dependabot alerts and security updates on the three site repos, needs owner approval). Both can start now.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.

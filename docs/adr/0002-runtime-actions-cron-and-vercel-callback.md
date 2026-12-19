@@ -7,7 +7,7 @@ Date: 2026-12-19
 The daily job must run without my Mac being on. Telegram button taps need an HTTPS endpoint that is always reachable. Existing personal projects are hosted on Vercel under xploreurself.com subdomains.
 
 ## Decision
-Run the daily job as a scheduled GitHub Actions workflow in the sre-agent repo. Serve the Telegram webhook from a Vercel Python function at `sre.xploreurself.com/api/telegram`. Both import the same `sre_agent` package.
+Run the daily job as a scheduled GitHub Actions workflow in the sre-agent repo. Serve the Telegram webhook from a Vercel Python function at the project's default production URL, `<project>.vercel.app/api/telegram`. (Amended 2026-12-19: originally `sre.xploreurself.com`; the custom subdomain was dropped because only Telegram calls this endpoint, and changing hosts later is one `setWebhook` call.) Both import the same `sre_agent` package.
 
 Rejected:
 - Mac launchd with Telegram long polling: stops when the Mac sleeps or is off.
