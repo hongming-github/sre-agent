@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import re
 import secrets
 import subprocess
 import sys
@@ -83,7 +84,15 @@ def parse_admin_url(url: str, allow_any_host: bool) -> AdminTarget:
     return AdminTarget(host, port or SESSION_PORT, parts.path.lstrip("/") or "postgres", ref)
 
 
-PLACEHOLDER = "[YOUR-PASSWORD]"
+# The dashboard has shown both [YOUR-PASSWORD] and [YOUR-DATABASE-PASSWORD].
+PLACEHOLDER = re.compile(r"\[YOUR-[A-Z-]*PASSWORD\]")
+
+
+def _has_password(url: str) -> bool:
+    try:
+        return bool(urlsplit(url.strip()).password)
+    except ValueError:
+        return False
 
 
 def with_password(url: str, password: str) -> str:
@@ -94,8 +103,9 @@ def with_password(url: str, password: str) -> str:
     in an editor or a note.
     """
     url = url.strip()
-    if PLACEHOLDER in url:
-        return url.replace(PLACEHOLDER, quote(password, safe=""))
+    if PLACEHOLDER.search(url):
+        encoded = quote(password, safe="")
+        return PLACEHOLDER.sub(lambda _: encoded, url)
     parts = urlsplit(url)
     if parts.password:
         return url
@@ -237,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
 
     raw = getpass.getpass("Supabase session pooler URI for the postgres admin user (hidden): ")
     try:
-        if PLACEHOLDER in raw or not urlsplit(raw.strip()).password:
+        if PLACEHOLDER.search(raw) or not _has_password(raw):
             raw = with_password(raw, getpass.getpass("Database password (hidden): "))
         target = parse_admin_url(raw, args.allow_any_host)
     except SetupError as exc:

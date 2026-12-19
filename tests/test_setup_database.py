@@ -157,3 +157,22 @@ def test_with_password_adds_missing_password() -> None:
 def test_with_password_keeps_existing_password() -> None:
     url = "postgresql://postgres.abc:pw@h.pooler.supabase.com:5432/postgres"
     assert setup_database.with_password(url, "other") == url
+
+
+def test_with_password_fills_database_password_placeholder() -> None:
+    url = "postgresql://postgres.abc:[YOUR-DATABASE-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres"
+    out = setup_database.with_password(url, "p@ss")
+    assert (
+        out
+        == "postgresql://postgres.abc:p%40ss@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres"
+    )
+    assert setup_database.parse_admin_url(out, False).project_ref == "abc"
+
+
+def test_main_asks_for_password_when_uri_has_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "postgresql://postgres.abc:[YOUR-DATABASE-PASSWORD]@bad.example.com:5432/postgres"
+    answers = iter([url, "pw"])
+    monkeypatch.setattr(setup_database.getpass, "getpass", lambda _prompt: next(answers))
+    # Wrong host on purpose: proves the password prompt ran and parsing reached host validation.
+    assert setup_database.main([]) == 1
+    assert next(answers, None) is None
