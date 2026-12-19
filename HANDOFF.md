@@ -40,5 +40,8 @@ Last updated: 2026-12-19
   - Known limit (task 19): approvals are unique per (PR, head SHA), so after a failed merge (e.g. GitHub 500) a second tap only reports the earlier failure; retry means merging on GitHub by hand or waiting for a new Dependabot commit. Revisit if it happens in practice.
   - Task 19 edits the Telegram message to the outcome text only (original text is replaced). Task 20 may prepend the original.
   - PAT permissions used by task 19: Contents and Pull requests read/write; comment on a PR via issues endpoint should work with Pull requests write. Confirm on the sandbox in task 22.
-- Next: run `explain-once` once (13c real run, about US$0.004), then task 14 (formatter) and 21 (golden-set eval, cost estimate first).
+- 13c real run 2026-12-19 (explain-once run 50505533003, Claude Haiku 5.5 via WIF, WhatToEat main 89603ec, CVE-2025-29927 fixture): no fallback, output checks passed, verdict `unknown`, complete=false, 5 evidence citations, upgrade_risk high. 8 tool calls (hit the cap), 13.6 s. Tokens: input 14, output 2083, cache read 12677, cache write 45661; cost US$0.0069 (cache writes are most of it).
+  - Read: the model used every tool call and still said unknown, on a site whose login gate is in `proxy.ts` (Next.js 16 renamed middleware to proxy). Possibly it does not connect proxy.ts with "middleware"; the fixture's versions (15.2.0) also do not match the site's real Next.js version. Judge in task 21, not by tuning now.
+  - Automatic caching writes the growing prefix every turn; reads were small. Compare with caching off in task 21 before deciding.
+- Next: task 14 (formatter) and 21 (golden-set eval, cost estimate first).
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
