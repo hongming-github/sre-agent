@@ -29,11 +29,13 @@ class TelegramClient:
         self._http = http or httpx.Client(timeout=timeout_seconds)
         self._timeout = timeout_seconds
 
-    def _call(self, method: str, body: dict[str, Any]) -> Any:
+    def _call(self, method: str, body: dict[str, Any], files: dict[str, Any] | None = None) -> Any:
+        url = f"{_API}/bot{self._token}/{method}"
         try:
-            resp = self._http.post(
-                f"{_API}/bot{self._token}/{method}", json=body, timeout=self._timeout
-            )
+            if files is None:
+                resp = self._http.post(url, json=body, timeout=self._timeout)
+            else:  # multipart: fields go in `data`, the file in `files`
+                resp = self._http.post(url, data=body, files=files, timeout=self._timeout)
         except httpx.HTTPError:
             raise TelegramError(method, 0) from None
         try:
@@ -54,6 +56,21 @@ class TelegramClient:
         message_id = result.get("message_id") if isinstance(result, dict) else None
         if not isinstance(message_id, int):
             raise TelegramError("sendMessage", 0)
+        return message_id
+
+    def send_document(
+        self, chat_id: int | str, filename: str, content: bytes, caption: str = ""
+    ) -> int:
+        """Send a file (multipart upload). Returns message_id. Caption is cut to Telegram's 1024."""
+        body: dict[str, Any] = {"chat_id": str(chat_id)}
+        if caption:
+            body["caption"] = caption[:1024]
+        result = self._call(
+            "sendDocument", body, {"document": (filename, content, "text/markdown")}
+        )
+        message_id = result.get("message_id") if isinstance(result, dict) else None
+        if not isinstance(message_id, int):
+            raise TelegramError("sendDocument", 0)
         return message_id
 
     def answer_callback(self, callback_query_id: str, text: str) -> None:

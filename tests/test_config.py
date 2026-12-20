@@ -169,3 +169,19 @@ def test_webhook_secret_env_default_and_shipped_config() -> None:
     assert load_config(REPO_ROOT / "config.yaml").telegram.webhook_secret_env == (
         "TELEGRAM_WEBHOOK_SECRET"
     )
+
+
+def test_eval_settings_default_and_real_config() -> None:
+    assert load_config(REPO_ROOT / "config.yaml").eval.max_usd == 0.60
+    assert load_config(REPO_ROOT / "config.yaml").eval.judge_model == "claude-haiku-5-5"
+
+
+def test_eval_judge_model_needs_a_price(tmp_path: Path) -> None:
+    data = {**MINIMAL, "eval": {"judge_model": "no-such-model"}}
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, data))
+
+
+def test_eval_cap_must_be_positive(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, {**MINIMAL, "eval": {"max_usd": 0}}))

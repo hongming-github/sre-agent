@@ -1,0 +1,74 @@
+name: eval
+
+# Manual only (plan task 21): run the golden set on the candidate models and judge it.
+# The golden set and every model output are PRIVATE: they live in
+# hongming-github/sre-agent-evals, checked out into evals-data/ at run time, and the
+# results are committed back there. This repo's Actions logs and job summary are
+# public, so the script prints aggregates only (counts, percentages, tool calls, cost).
+# Never add a step that cats, lists or uploads anything under evals-data/.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Comma-separated candidate models
+        default: claude-haiku-5-5,gpt-6-luna
+
+permissions:
+  contents: read
+  # Needed to request the GitHub OIDC token used for Anthropic WIF.
+  id-token: write
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: hongming-github/sre-agent-evals
+          path: evals-data
+          token: ${{ secrets.SRE_GITHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Fetch GitHub OIDC token for Anthropic
+        run: |
+          curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$RUNNER_TEMP/gha-jwt"
+      - name: Run eval
+        # Exit code 0 even when cases fail (it is a measurement); 1 only on setup errors.
+        run: >-
+          uv run python scripts/run_eval.py
+          --cases evals-data/cases/golden.yaml
+          --out evals-data
+          --models "$MODELS"
+        env:
+          MODELS: ${{ inputs.models }}
+          SRE_GITHUB_TOKEN: ${{ secrets.SRE_GITHUB_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/gha-jwt
+      - name: Commit results to the private repo
+        # The checkout step stored SRE_GITHUB_TOKEN as the git credential for evals-data.
+        # Output is silenced: file names under results/ contain case ids.
+        if: ${{ !cancelled() }}
+        working-directory: evals-data
+        run: |
+          git config user.name "sre-agent-eval[bot]"
+          git config user.email "sre-agent-eval@users.noreply.github.com"
+          git add results
+          if git diff --cached --quiet; then
+            echo "no results to commit"
+            exit 0
+          fi
+          git commit -q -m "Eval run $(date -u +%Y%m%dT%H%M%SZ)"
+          git pull -q --rebase
+          git push -q

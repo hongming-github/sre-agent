@@ -79,3 +79,8 @@ deploy:
 daily:
   github_retry_attempts: 3  # including the first try
   github_retry_base_seconds: 2.0  # doubles after each failed try
+
+eval:
+  max_usd: 0.60  # plan task 21: stop starting calls once candidates plus judge reach this
+  judge_model: claude-haiku-5-5  # Anthropic adapter, no tools, blind to the candidate model
+  judge_max_output_tokens: 600

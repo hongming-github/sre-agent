@@ -118,3 +118,34 @@ def test_remove_buttons_error_hides_token() -> None:
         client.remove_buttons(42, 9)
     assert info.value.method == "editMessageReplyMarkup"
     assert TOKEN not in str(info.value)
+
+
+def test_send_document_uploads_multipart_and_returns_message_id() -> None:
+    client, seen = client_with(
+        lambda _: httpx.Response(200, json={"ok": True, "result": {"message_id": 9}})
+    )
+    assert client.send_document(42, "summary.md", b"# hello", "x" * 2000) == 9
+    request = seen[0]
+    assert request.url.path == f"/bot{TOKEN}/sendDocument"
+    assert request.headers["content-type"].startswith("multipart/form-data")
+    body = request.content
+    assert b'name="chat_id"' in body and b"42" in body
+    assert b'filename="summary.md"' in body and b"# hello" in body
+    assert b"x" * 1024 in body and b"x" * 1025 not in body  # caption cut to 1024
+
+
+def test_send_document_error_has_method_and_status_only() -> None:
+    client, _ = client_with(
+        lambda _: httpx.Response(400, json={"ok": False, "error_code": 400, "description": "bad"})
+    )
+    with pytest.raises(TelegramError) as info:
+        client.send_document(42, "summary.md", b"secret case text")
+    assert str(info.value) == "Telegram API call failed: method=sendDocument status=400"
+    assert TOKEN not in str(info.value)
+    assert "secret" not in str(info.value)
+
+
+def test_send_document_without_message_id_is_an_error() -> None:
+    client, _ = client_with(lambda _: httpx.Response(200, json={"ok": True, "result": True}))
+    with pytest.raises(TelegramError):
+        client.send_document(42, "summary.md", b"x")

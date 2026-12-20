@@ -119,6 +119,14 @@ class Daily(_Model):
     github_retry_base_seconds: Annotated[float, Field(gt=0)] = 2.0
 
 
+class Eval(_Model):
+    # Spend cap for one eval run (candidates plus judge, all models): no new call
+    # starts once the total has reached it (plan task 21).
+    max_usd: Annotated[float, Field(gt=0)] = 0.60
+    judge_model: str = "claude-haiku-5-5"  # always the Anthropic adapter, no tools
+    judge_max_output_tokens: PositiveInt = 600
+
+
 class Config(_Model):
     # tuple, not list: frozen=True only blocks attribute assignment, and the
     # repo order must not change at runtime (callback_data uses the index).
@@ -132,6 +140,13 @@ class Config(_Model):
     ci: Ci = Ci()
     deploy: Deploy = Deploy()
     daily: Daily = Daily()
+    eval: Eval = Eval()
+
+    @model_validator(mode="after")
+    def _judge_model_has_price(self) -> Self:
+        if self.eval.judge_model not in self.llm.prices:
+            raise ValueError(f"no price configured for judge model {self.eval.judge_model!r}")
+        return self
 
     @model_validator(mode="after")
     def _repos_unique(self) -> Self:
