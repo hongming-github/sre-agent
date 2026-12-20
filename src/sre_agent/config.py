@@ -24,7 +24,7 @@ class RepoRef(_Model):
 
 
 class Schedule(_Model):
-    cron: str = "0 2 * * *"  # 10:00 Asia/Singapore
+    cron: str = "7 2 * * *"  # 10:07 Asia/Singapore
     heartbeat_weekday: Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] = "MON"
 
 

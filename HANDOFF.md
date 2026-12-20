@@ -72,3 +72,4 @@ Order matters: step 1 database URL and the other three variables first, webhook 
   - The Claude desktop app's terminal pane cannot reach the macOS clipboard; run both setup scripts in Terminal.app. The scripts now check the copy landed and fail loudly otherwise.
   - Not yet seen live: a real tap (merge, reject, deny replies). Comes with task 22.
 - Next: task 21 (estimate given to owner: about US$0.30), then 22.
+- 2026-12-20: daily cron moved to `7 2 * * *` (10:07 SGT) by owner. The first 10:00 scheduled run had not started by 10:40 (GitHub queues top-of-hour schedules).

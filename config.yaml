@@ -9,7 +9,7 @@ repos:
   - {owner: hongming-github, name: Exam-Preparation}
 
 schedule:
-  cron: "0 2 * * *"  # 10:00 Asia/Singapore (02:00 UTC)
+  cron: "7 2 * * *"  # 10:07 Asia/Singapore (02:07 UTC), off the hour to avoid GitHub queueing
   heartbeat_weekday: SUN
 
 telegram:
