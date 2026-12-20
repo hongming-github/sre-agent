@@ -28,7 +28,7 @@ from sre_agent.llm import (
     cost_usd,
     error_category,
 )
-from sre_agent.models import Explanation, LLMRun, SecurityPR
+from sre_agent.models import EXPLANATION_SCHEMA, Explanation, LLMRun, SecurityPR
 from sre_agent.tools import TOOL_SPECS, ToolOutput
 
 log = logging.getLogger(__name__)
@@ -187,7 +187,11 @@ def _loop(
     while True:
         try:
             response: LLMResponse = llm.complete(
-                SYSTEM_PROMPT, conversation, TOOL_SPECS, config.llm.max_output_tokens
+                SYSTEM_PROMPT,
+                conversation,
+                TOOL_SPECS,
+                config.llm.max_output_tokens,
+                EXPLANATION_SCHEMA,
             )
         except Exception as exc:  # timeouts, SDK errors: record the class only, never the text
             raise _FallbackError(f"llm_error: {error_category(exc)}") from None

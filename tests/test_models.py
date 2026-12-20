@@ -190,3 +190,48 @@ def test_literals_match_migration_check_constraints() -> None:
     assert set(checks) == set(_LITERALS)
     for key, literal in _LITERALS.items():
         assert set(typing.get_args(literal)) == checks[key], key
+
+
+_UNSUPPORTED_SCHEMA_KEYWORDS = {
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "multipleOf",
+    "minLength",
+    "maxLength",
+    "oneOf",
+    "not",
+    "$ref",
+    "$defs",
+}
+
+
+def _walk(node: Any) -> Any:
+    yield node
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from _walk(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk(value)
+
+
+def test_explanation_schema_matches_the_pydantic_fields() -> None:
+    schema = models.EXPLANATION_SCHEMA
+    assert set(schema["properties"]) == set(models.Explanation.model_fields)
+    assert set(schema["required"]) == set(schema["properties"])
+    props = schema["properties"]
+    assert set(props["verdict"]["enum"]) == set(typing.get_args(models.Verdict))
+    assert set(props["upgrade_risk"]["enum"]) == set(typing.get_args(models.UpgradeRisk))
+    item = props["evidence"]["items"]
+    assert set(item["properties"]) == set(models.Evidence.model_fields)
+    assert set(item["required"]) == set(item["properties"])
+
+
+def test_explanation_schema_uses_only_supported_keywords() -> None:
+    nodes = list(_walk(models.EXPLANATION_SCHEMA))
+    assert not any(isinstance(n, dict) and _UNSUPPORTED_SCHEMA_KEYWORDS & n.keys() for n in nodes)
+    objects = [n for n in nodes if isinstance(n, dict) and n.get("type") == "object"]
+    assert len(objects) == 2
+    assert all(o["additionalProperties"] is False for o in objects)

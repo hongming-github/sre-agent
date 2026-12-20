@@ -1,7 +1,7 @@
 """OpenAI Responses API adapter."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import openai
@@ -32,6 +32,7 @@ class OpenAIClient:
         conversation: Conversation,
         tools: Sequence[ToolSpec],
         max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
         # store=False keeps prompts and code snippets out of OpenAI's stored
         # responses; the encrypted reasoning items let us replay reasoning
@@ -52,6 +53,18 @@ class OpenAIClient:
                 for t in tools
             ]
             or openai.omit,
+            text=(
+                {
+                    "format": {
+                        "type": "json_schema",
+                        "name": "answer",
+                        "schema": dict(output_schema),
+                        "strict": True,
+                    }
+                }
+                if output_schema is not None
+                else openai.omit
+            ),
             max_output_tokens=max_tokens,
             store=False,
             include=["reasoning.encrypted_content"],

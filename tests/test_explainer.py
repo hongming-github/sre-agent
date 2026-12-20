@@ -26,7 +26,7 @@ from sre_agent.llm import (
     Usage,
     UserTurn,
 )
-from sre_agent.models import LLMRun, SecurityPR
+from sre_agent.models import EXPLANATION_SCHEMA, LLMRun, SecurityPR
 from sre_agent.store import Store
 from sre_agent.tools import TOOL_SPECS, RepoTools, ToolOutput
 
@@ -57,10 +57,17 @@ class ScriptedLLM:
         self.conversations: list[Conversation] = []
         self.tools_seen: list[Sequence[ToolSpec]] = []
         self.max_tokens_seen: list[int] = []
+        self.schemas_seen: list[Mapping[str, Any] | None] = []
 
     def complete(
-        self, system: str, conversation: Conversation, tools: Sequence[ToolSpec], max_tokens: int
+        self,
+        system: str,
+        conversation: Conversation,
+        tools: Sequence[ToolSpec],
+        max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
+        self.schemas_seen.append(output_schema)
         self.systems.append(system)
         self.conversations.append(conversation)
         self.tools_seen.append(tools)
@@ -164,6 +171,12 @@ def test_answer_without_tools() -> None:
     assert llm.tools_seen[0] == TOOL_SPECS
     assert llm.max_tokens_seen == [CONFIG.llm.max_output_tokens]
     assert rec.runs == [result.run]
+
+
+def test_every_call_in_the_loop_carries_the_explanation_schema() -> None:
+    ev = [{"path": "proxy.ts", "line": 3, "note": "x"}]
+    _, llm, _, _ = run([turn(call("b")), answer("exposed", evidence=ev)])
+    assert llm.schemas_seen == [EXPLANATION_SCHEMA, EXPLANATION_SCHEMA]
 
 
 def test_answer_after_two_tool_calls() -> None:

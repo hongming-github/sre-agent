@@ -192,3 +192,21 @@ def test_tools_parameter_is_sent_when_there_are_tools() -> None:
     convo.add_user("hello")
     client.complete("sys", convo, TOOLS, 100)
     assert len(bodies[0]["tools"]) == 1
+
+
+SCHEMA = {
+    "type": "object",
+    "properties": {"ok": {"type": "boolean"}},
+    "required": ["ok"],
+    "additionalProperties": False,
+}
+
+
+def test_output_config_is_sent_only_when_a_schema_is_given() -> None:
+    client, bodies = client_for([load("anthropic_final.json"), load("anthropic_final.json")])
+    convo = Conversation()
+    convo.add_user("hello")
+    client.complete("sys", convo, TOOLS, 100)
+    client.complete("sys", convo, TOOLS, 100, output_schema=SCHEMA)
+    assert "output_config" not in bodies[0]
+    assert bodies[1]["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA}}

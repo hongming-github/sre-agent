@@ -6,7 +6,7 @@ to `LLMResponse`.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Protocol
 
@@ -130,6 +130,7 @@ class LLMClient(Protocol):
         conversation: Conversation,
         tools: Sequence[ToolSpec],
         max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse: ...
 
 

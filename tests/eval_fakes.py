@@ -95,9 +95,14 @@ class PolicyLLM:
         self.calls = 0
 
     def complete(
-        self, system: str, conversation: Conversation, tools: Sequence[ToolSpec], max_tokens: int
+        self,
+        system: str,
+        conversation: Conversation,
+        tools: Sequence[ToolSpec],
+        max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
-        del system, tools, max_tokens
+        del system, tools, max_tokens, output_schema
         self.calls += 1
         u = usage(self.input_tokens)
         if len(conversation.turns) == 1:
@@ -133,9 +138,14 @@ class JudgeLLM:
         self.tools_seen: list[Sequence[ToolSpec]] = []
 
     def complete(
-        self, system: str, conversation: Conversation, tools: Sequence[ToolSpec], max_tokens: int
+        self,
+        system: str,
+        conversation: Conversation,
+        tools: Sequence[ToolSpec],
+        max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
-        del max_tokens
+        del max_tokens, output_schema
         self.systems.append(system)
         self.conversations.append(conversation)
         self.tools_seen.append(tools)

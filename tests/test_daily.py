@@ -1,7 +1,7 @@
 # ruff: noqa: RUF001  (expected texts are Chinese; full-width punctuation is intended)
 import io
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -302,9 +302,14 @@ class FakeLLM:
         self.calls = 0
 
     def complete(
-        self, system: str, conversation: Conversation, tools: Sequence[ToolSpec], max_tokens: int
+        self,
+        system: str,
+        conversation: Conversation,
+        tools: Sequence[ToolSpec],
+        max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
-        del system, conversation, tools, max_tokens
+        del system, conversation, tools, max_tokens, output_schema
         self.calls += 1
         body = {
             "summary": "没有用到中间件。",

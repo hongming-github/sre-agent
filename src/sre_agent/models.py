@@ -9,7 +9,7 @@ interpreted in the database session's zone.
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -136,6 +136,35 @@ class Explanation(_Model):
             raise ValueError("verdict 'exposed' needs at least one evidence citation")
         return self
 
+
+# Hand-written JSON schema for the model's final answer (structured outputs). Not
+# generated from pydantic: that would emit constraints the API rejects (minimum,
+# minLength, ...). Those limits stay enforced in code by Explanation after parsing.
+# Keep it a constant: changing the output format invalidates the provider's prompt cache.
+EXPLANATION_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "verdict": {"type": "string", "enum": ["exposed", "not_exposed", "unknown"]},
+        "evidence": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "line": {"type": "integer"},
+                    "note": {"type": "string"},
+                },
+                "required": ["path", "line", "note"],
+                "additionalProperties": False,
+            },
+        },
+        "upgrade_risk": {"type": "string", "enum": ["low", "medium", "high", "unknown"]},
+        "complete": {"type": "boolean"},
+    },
+    "required": ["summary", "verdict", "evidence", "upgrade_risk", "complete"],
+    "additionalProperties": False,
+}
 
 _Count = Annotated[int, Field(ge=0)]
 

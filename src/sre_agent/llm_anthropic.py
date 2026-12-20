@@ -42,6 +42,7 @@ class AnthropicClient:
         conversation: Conversation,
         tools: Sequence[ToolSpec],
         max_tokens: int,
+        output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
         # No thinking/temperature/sampling/tool_choice: current models run adaptive
         # thinking by default and reject forced tool choice. Top-level cache_control
@@ -57,6 +58,12 @@ class AnthropicClient:
                 for t in tools
             ]
             or anthropic.omit,
+            # Constrains only the final text, not tool calls. Parse it on end_turn only.
+            output_config=(
+                {"format": {"type": "json_schema", "schema": dict(output_schema)}}
+                if output_schema is not None
+                else anthropic.omit
+            ),
             cache_control={"type": "ephemeral"},
         )
         blocks = [b.model_dump(exclude_none=True) for b in message.content]

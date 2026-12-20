@@ -195,3 +195,23 @@ def test_tools_parameter_is_sent_when_there_are_tools() -> None:
     client, bodies = client_for([load("openai_final.json")])
     ask(client)
     assert len(bodies[0]["tools"]) == 1
+
+
+SCHEMA = {
+    "type": "object",
+    "properties": {"ok": {"type": "boolean"}},
+    "required": ["ok"],
+    "additionalProperties": False,
+}
+
+
+def test_text_format_is_sent_only_when_a_schema_is_given() -> None:
+    client, bodies = client_for([load("openai_final.json"), load("openai_final.json")])
+    convo = Conversation()
+    convo.add_user("q")
+    client.complete("sys", convo, TOOLS, 100)
+    client.complete("sys", convo, TOOLS, 100, output_schema=SCHEMA)
+    assert "text" not in bodies[0]
+    assert bodies[1]["text"] == {
+        "format": {"type": "json_schema", "name": "answer", "schema": SCHEMA, "strict": True}
+    }
