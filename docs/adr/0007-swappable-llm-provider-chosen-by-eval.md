@@ -30,4 +30,6 @@ Haiku led on verdict accuracy in all three runs (8 vs 5, 9 vs 7, 8 vs 7) and use
 
 Error shapes differ: Haiku errs towards `unknown` (6/16, often "did not reach the relevant code"); gpt-6-luna errs towards false `exposed` (4 cases). Neither called an exposed case `not_exposed`, the costly mistake.
 
-The task 21 quality bar (100% programmatic, at least 90% judge) is not met by either model. Follow-up: raise `explainer.max_tool_calls` above 8 and look at the `unknown` cases before tuning the prompt; rerun Haiku only (about US$0.04).
+The task 21 quality bar (100% programmatic, at least 90% judge) is not met by either model at 8 tool calls.
+
+Follow-up the same day (commit 890fa18, results `20261220T092338Z`): `llm.max_tool_calls` 8 → 12, Haiku only. Verdict 13/16, programmatic 13/16, judge 12/16, injection 2/2, no `unknown`, mean 6.0 calls (max 11), US$0.025 for 16 cases. Remaining misses: c04 and c05 (Next.js redirect SSRF advisory) called exposed because the site's proxy redirects; c03 fell back after 11 calls on unparseable output. One run only; earlier runs varied by one or two cases. Still under the 90% bar; accepted for go-live because the misses are false alarms or the plain fallback message, not missed exposures.
