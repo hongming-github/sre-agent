@@ -71,5 +71,14 @@ Order matters: step 1 database URL and the other three variables first, webhook 
   - Outcome is sent as a reply to the original message and its buttons are removed, so the original facts stay readable (resolves the task 19 note).
   - The Claude desktop app's terminal pane cannot reach the macOS clipboard; run both setup scripts in Terminal.app. The scripts now check the copy landed and fail loudly otherwise.
   - Not yet seen live: a real tap (merge, reject, deny replies). Comes with task 22.
-- Next: task 21 (estimate given to owner: about US$0.30), then 22.
 - 2026-12-20: daily cron moved to `7 2 * * *` (10:07 SGT) by owner. The first 10:00 scheduled run had not started by 10:40 (GitHub queues top-of-hour schedules).
+- Task 22 done 2026-12-20 on private repo hongming-github/sre-sandbox (Next 16.5.2 site with lodash 4.17.20 used by /greeting, axios 1.7.3 server-side, minimist 1.2.5 dev-only; build/smoke copied from WhatToEat; config.yaml index 3, keep the slot). Daily dispatch runs 50575194812, 50575394364, 50576672421; LLM cost about US$0.009 in total.
+  - Approve on #1 (lodash): squash-merged 5d18c5f, reply "已合并", buttons removed; next run reported the Production deployment.
+  - Reject on #2 (minimist): PR closed with comment, reply "已拒绝并关闭"; not re-sent.
+  - #3 (axios) after a pushed commit: old button answered "PR 在消息发出后有了新提交…", nothing merged; next run sent a new message for the new head SHA (dedupe by SHA works).
+  - Forged POST: 403 without or with a wrong header.
+  - Approve on the new #3 message: GitHub 405, reply "合并被拒绝：GitHub 405，什么都没改". Cause: merging #1 changed package-lock.json, #3 became `dirty` (conflict). Dependabot normally rebases and the new SHA brings a new message; here it will not, because we pushed to its branch. Refusal is correct.
+  - Fixed on the way: collector skipped PRs whose body (upstream release notes) cites an unrelated GHSA (commit 8559065); `setup_webhook.py --info` added.
+  - Setup lessons for task 23 and any new site: (1) a new Vercel project has `deployment_status` Events off; turn it on (Settings → Git) or smoke never runs and deploy reports find nothing. (2) `TELEGRAM_CHAT_ID` is the owner's own account id (IDbot: /start or User), not the bot id; a wrong value shows as `webhook: denied wrong_chat` in Vercel logs and taps get no reply by design. (3) The smoke bypass secret works on Dependabot PRs (stored as both Actions and Dependabot secret on the sandbox; which one smoke used is not checked).
+  - Follow-ups (not done): show no buttons and a plain reason when a PR is not mergeable (`mergeable_state` dirty), and word the 405 reply as "有冲突，等 Dependabot 更新"; daily log line `skipped dependabot PR repo=... pr=...` prints repo name and PR number in public Actions logs (repo names are already public in config.yaml).
+- Next: task 21 (estimate given to owner: about US$0.30), then 23.

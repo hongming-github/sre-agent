@@ -75,7 +75,8 @@ Steps marked **[you]** involve creating credentials or changing account settings
 
 ### F. Go-live
 
-- [ ] 22. Sandbox end-to-end: throwaway private repo with an old vulnerable dependency, Vercel project, tasks 6 to 8 applied. Run the full path: Dependabot PR → build/smoke → daily message → Approve → merge → production deploy → next run reports it. Also: Reject path, forged callback, approve after force-pushing a new commit. — verify: each path behaves per PRD criteria 3 to 9; results written to HANDOFF.md. (depends on: 4 to 8 on sandbox, 17, 20)
+- [x] 22. Sandbox end-to-end: throwaway private repo with an old vulnerable dependency, Vercel project, tasks 6 to 8 applied. Run the full path: Dependabot PR → build/smoke → daily message → Approve → merge → production deploy → next run reports it. Also: Reject path, forged callback, approve after force-pushing a new commit. — verify: each path behaves per PRD criteria 3 to 9; results written to HANDOFF.md. (depends on: 4 to 8 on sandbox, 17, 20)
+  - Done 2026-12-20 on hongming-github/sre-sandbox (allowlist index 3). Approve merged #1 and production deploy was reported; Reject closed #2 with comment; approve after a new commit on #3 was blocked (sha_mismatch); forged POST 403. Details and findings in HANDOFF.
 - [ ] 23. Enable on the three real repos (add to allowlist), README with architecture and setup. — verify: first scheduled run completes; any existing Dependabot PRs show up correctly. (depends on: 21, 22)
 
 ## Critical path
