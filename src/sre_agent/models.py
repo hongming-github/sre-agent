@@ -48,6 +48,7 @@ class Advisory(_Model):
     cve_ids: tuple[str, ...] = ()
     severity: Severity
     summary: str
+    description: str = ""
     vulnerable_range: str
     patched_version: str | None = None
     published_at: AwareDatetime | None = None

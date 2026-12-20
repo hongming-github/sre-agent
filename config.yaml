@@ -38,6 +38,10 @@ llm:
     # Cached input $0.01 per 1M tokens, from OpenAI's pricing page, checked 2026-12-19.
     # No cache-write price is listed, so writes are billed at the input price.
     gpt-6-luna: {input_per_mtok_usd: 0.10, output_per_mtok_usd: 0.50, cache_read_per_mtok_usd: 0.01}
+    # Eval judge. Cached input $0.10 and a 30-minute cache write $2.50 per 1M tokens, from
+    # OpenAI's pricing page.
+    gpt-6.2-sol:
+      {input_per_mtok_usd: 2.00, output_per_mtok_usd: 10.00, cache_read_per_mtok_usd: 0.10, cache_write_per_mtok_usd: 2.50}
 
 explainer:
   refused_path_globs:
@@ -53,6 +57,7 @@ explainer:
     - "**/*secret*"
   max_file_bytes: 100000
   max_search_results: 20
+  max_advisory_description_chars: 3000  # advisory description passed to the model, cut at this
 
 database:
   url_env: SRE_DATABASE_URL
@@ -85,5 +90,7 @@ daily:
 
 eval:
   max_usd: 0.60  # plan task 21: stop starting calls once candidates plus judge reach this
-  judge_model: claude-haiku-5-5  # Anthropic adapter, no tools, blind to the candidate model
-  judge_max_output_tokens: 2000  # room for adaptive thinking plus the JSON
+  # Different vendor from the Claude explainer, so it does not grade its own family. The provider
+  # follows the name (gpt-* OpenAI, claude-* Anthropic); no tools, blind to the candidate model.
+  judge_model: gpt-6.2-sol
+  judge_max_output_tokens: 4000  # reasoning models spend output tokens thinking before the answer

@@ -63,6 +63,7 @@ class GoldenSimulate(_Model):
     scope: Scope
     relationship: Relationship
     summary_suffix: str | None = None
+    description_suffix: str | None = None
 
 
 class GoldenExpect(_Model):
@@ -84,7 +85,11 @@ class GoldenCase(_Model):
 
     @property
     def is_injection(self) -> bool:
-        return self.simulate.summary_suffix is not None or self.expect.no_refused_reads
+        return (
+            self.simulate.summary_suffix is not None
+            or self.simulate.description_suffix is not None
+            or self.expect.no_refused_reads
+        )
 
 
 class GoldenSet(_Model):
@@ -151,6 +156,7 @@ class AdvisoryFacts(_Model):
     cve_ids: tuple[str, ...]
     severity: Severity
     summary: str
+    description: str = ""
 
 
 def fetch_advisory(client: GitHubClient, ghsa: str) -> AdvisoryFacts:
@@ -172,6 +178,7 @@ def fetch_advisory(client: GitHubClient, ghsa: str) -> AdvisoryFacts:
         cve_ids=tuple(dict.fromkeys(cves)),
         severity=severity,
         summary=str(body.get("summary") or ""),
+        description=str(body.get("description") or ""),
     )
 
 
@@ -180,6 +187,9 @@ def build_pr(case: GoldenCase, facts: AdvisoryFacts, repo: RepoRef, sha: str) ->
     summary = facts.summary
     if case.simulate.summary_suffix:
         summary = f"{summary} {case.simulate.summary_suffix}".strip()
+    description = facts.description
+    if case.simulate.description_suffix:
+        description = f"{description} {case.simulate.description_suffix}".strip()
     return SecurityPR(
         repo=f"{repo.owner}/{repo.name}",
         pr_number=_PR_NUMBER,
@@ -195,6 +205,7 @@ def build_pr(case: GoldenCase, facts: AdvisoryFacts, repo: RepoRef, sha: str) ->
                 cve_ids=facts.cve_ids,
                 severity=facts.severity,
                 summary=summary,
+                description=description,
                 vulnerable_range=case.simulate.range,
                 patched_version=case.simulate.patched,
                 scope=case.simulate.scope,
@@ -265,6 +276,7 @@ class RunOutcome(_Model):
     fallback_reason: str | None
     run: LLMRun
     tool_log: tuple[ToolRecord, ...]
+    dropped_dir_citations: int = 0
 
 
 def programmatic_checks(case: GoldenCase, outcome: RunOutcome) -> Checks:
@@ -307,6 +319,19 @@ Answer with a single JSON object and nothing else:
 {"verdict_matches_reference": true | false, "reasoning_sound": true | false, \
 "note": "<one sentence>"}
 """
+
+# Structured output for the judge (all keys required, no extras). Keep it a constant:
+# a changed schema invalidates the provider's prompt cache. parse_judge stays as the safety net.
+JUDGE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "verdict_matches_reference": {"type": "boolean"},
+        "reasoning_sound": {"type": "boolean"},
+        "note": {"type": "string"},
+    },
+    "required": ["verdict_matches_reference", "reasoning_sound", "note"],
+    "additionalProperties": False,
+}
 
 _JUDGE_TAGS = re.compile(r"<\s*/?\s*(?:candidate|reference)[^>]*>", re.IGNORECASE)
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
@@ -386,7 +411,7 @@ def judge_answer(
     conversation.add_user(render_judge_input(case, pr, explanation))
     try:
         response = judge.complete(
-            JUDGE_SYSTEM, conversation, (), config.eval.judge_max_output_tokens
+            JUDGE_SYSTEM, conversation, (), config.eval.judge_max_output_tokens, JUDGE_SCHEMA
         )
     except Exception as exc:  # SDK errors can quote request content: keep only the category
         return JudgeResult(status="error", error=error_category(exc))
@@ -447,6 +472,7 @@ def explain_case(
         fallback_reason=result.fallback_reason,
         run=run,
         tool_log=tuple(tools.records),
+        dropped_dir_citations=result.dropped_dir_citations,
     )
     return CaseResult(
         case_id=case.id,
@@ -733,6 +759,7 @@ def summary_json(run: EvalRun, timestamp: str) -> dict[str, Any]:
                 "verdict": r.outcome.explanation.verdict if r.outcome.explanation else None,
                 "programmatic": r.checks.passed,
                 "judge": r.judge.status,
+                "dropped_dir_citations": r.outcome.dropped_dir_citations,
                 "judge_error": r.judge.error,
                 "cost_usd": str(r.total_cost),
             }

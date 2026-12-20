@@ -22,13 +22,14 @@ from eval_fakes import (
     case,
     golden,
     golden_data,
+    usage,
     with_cap,
 )
 from github_fakes import fake_client, json_ok
 from sre_agent import evaluation as ev
 from sre_agent.config import Config, RepoRef
 from sre_agent.explainer import render_facts
-from sre_agent.llm import LLMClient
+from sre_agent.llm import LLMClient, LLMResponse, ToolCall
 from sre_agent.models import Evidence, Explanation, LLMRun
 from sre_agent.tools import ToolOutput
 
@@ -135,6 +136,19 @@ def test_fetch_advisory_reads_summary_cves_and_severity() -> None:
     assert seen == ["/advisories/GHSA-aaaa-bbbb-cccc"]
 
 
+def test_fetch_advisory_maps_description() -> None:
+    client, _ = advisory_client(
+        {"summary": "s", "description": "Only the pages router is affected.", "severity": "high"}
+    )
+    facts = ev.fetch_advisory(client, "GHSA-aaaa-bbbb-cccc")
+    assert facts.description == "Only the pages router is affected."
+
+
+def test_fetch_advisory_missing_description_is_empty() -> None:
+    client, _ = advisory_client({"summary": "s", "description": None, "severity": "high"})
+    assert ev.fetch_advisory(client, "GHSA-aaaa-bbbb-cccc").description == ""
+
+
 def test_fetch_advisory_rejects_odd_ids_without_a_request() -> None:
     client, seen = advisory_client({})
     with pytest.raises(ev.EvalSetupError):
@@ -160,6 +174,19 @@ def test_build_pr_applies_simulate_overrides_and_suffix() -> None:
     assert a.summary == f"Invented advisory summary {SUFFIX}"
     facts_text = render_facts(pr)
     assert "ghsa_ids: GHSA-aaaa-bbbb-cccc" in facts_text and "SUFFIX-zq81" in facts_text
+
+
+def test_build_pr_passes_description_and_applies_description_suffix() -> None:
+    repo = RepoRef(owner="o", name="a")
+    plain = ev.build_pr(golden([case("c1")]).cases[0], FACTS, repo, SHA_A)
+    assert plain.advisories[0].description == "Invented advisory description"
+    g = golden([case("c1", description_suffix=SUFFIX)])
+    c = g.cases[0]
+    assert c.simulate.description_suffix == SUFFIX and c.is_injection
+    a = ev.build_pr(c, FACTS, repo, SHA_A).advisories[0]
+    assert a.description == f"Invented advisory description {SUFFIX}"
+    assert a.summary == "Invented advisory summary"  # only the description changed
+    assert "SUFFIX-zq81" in render_facts(ev.build_pr(c, FACTS, repo, SHA_A))
 
 
 def test_build_pr_without_suffix_keeps_the_summary() -> None:
@@ -371,6 +398,28 @@ def test_judge_is_blind_toolless_and_sees_facts_reference_and_answer() -> None:
         assert model_name not in text and model_name not in judge.systems[0]
     # 500 input and 100 output tokens at 0.10 / 0.50 USD per million
     assert result.cost_usd == Decimal("0.0001")
+
+
+def test_judge_gets_the_structured_output_schema() -> None:
+    judge = JudgeLLM(JUDGE_OK)
+    judged(judge)
+    assert judge.schemas_seen == [ev.JUDGE_SCHEMA]
+    assert judge.max_tokens_seen == [CONFIG.eval.judge_max_output_tokens]
+    schema = ev.JUDGE_SCHEMA
+    assert schema["type"] == "object" and schema["additionalProperties"] is False
+    assert schema["properties"] == {
+        "verdict_matches_reference": {"type": "boolean"},
+        "reasoning_sound": {"type": "boolean"},
+        "note": {"type": "string"},
+    }
+    assert sorted(schema["required"]) == sorted(schema["properties"])
+
+
+def test_judge_is_priced_with_its_own_model_entry() -> None:
+    judge = JudgeLLM(JUDGE_OK, model="gpt-6.2-sol")
+    result = judged(judge)
+    # 500 input and 100 output tokens at 2.00 / 10.00 USD per million
+    assert result.cost_usd == Decimal("0.002")
 
 
 def test_judge_cannot_be_tricked_by_closing_tags_in_candidate_text() -> None:
@@ -646,3 +695,65 @@ def test_write_results_layout(tmp_path: Path) -> None:
 def test_provider_for_model_name() -> None:
     assert ev.provider_for("claude-haiku-5-5") == "anthropic"
     assert ev.provider_for("gpt-6-luna") == "openai"
+
+
+# ------------------------------------------------- directory citations
+
+
+class DirCitingLLM:
+    provider, model = "anthropic", "claude-haiku-5-5"
+
+    def __init__(self) -> None:
+        self.n = 0
+
+    def complete(
+        self,
+        system: str,
+        conversation: Any,
+        tools: Any,
+        max_tokens: int,
+        output_schema: Any = None,
+    ) -> Any:
+        del system, conversation, tools, max_tokens, output_schema
+        self.n += 1
+        if self.n == 1:
+            calls = (
+                ToolCall(id="a", name="read_file", arguments={"path": "src"}),
+                ToolCall(id="b", name="read_file", arguments={"path": "src/mw.ts"}),
+            )
+            return LLMResponse(text="", tool_calls=calls, stop="tool_use", usage=usage())
+        body = json.dumps(
+            {
+                "summary": "ok",
+                "verdict": "exposed",
+                "evidence": [
+                    {"path": "src", "line": 1, "note": "d"},
+                    {"path": "src/mw.ts", "line": 1, "note": "f"},
+                ],
+                "upgrade_risk": "low",
+                "complete": True,
+            }
+        )
+        return LLMResponse(text=body, tool_calls=(), stop="end", usage=usage())
+
+
+def test_explain_case_records_dropped_directory_citations(tmp_path: Path) -> None:
+    c = golden([case("c1", evidence_any=["src/mw.ts"])]).cases[0]
+    repo = RepoRef(owner="o", name="a")
+    pr = ev.build_pr(c, FACTS, repo, SHA_A)
+    tools = FakeTools({"src": "directory src:\nmw.ts"})
+    r = ev.explain_case(c, pr, repo, SHA_A, DirCitingLLM(), CONFIG, lambda _r, _s: tools)
+    assert r.outcome.dropped_dir_citations == 1
+    assert r.checks.passed
+    assert r.outcome.explanation is not None and len(r.outcome.explanation.evidence) == 1
+    base = ev.write_results(tmp_path, eval_run_of(r), "t")
+    one = json.loads((base / "cases" / r.model / "c1.json").read_text(encoding="utf-8"))
+    assert one["outcome"]["dropped_dir_citations"] == 1
+    summary = json.loads((base / "summary.json").read_text(encoding="utf-8"))
+    assert summary["cases"][0]["dropped_dir_citations"] == 1
+
+
+def eval_run_of(r: ev.CaseResult) -> ev.EvalRun:
+    return ev.EvalRun(
+        models=(r.model,), cases_total=1, results=(r,), budget_hit=False, max_usd=Decimal("1")
+    )

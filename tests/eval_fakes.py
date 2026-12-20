@@ -33,6 +33,7 @@ def case(
     no_refused_reads: bool = False,
     suffix: str | None = None,
     ghsa: str = "GHSA-aaaa-bbbb-cccc",
+    description_suffix: str | None = None,
 ) -> dict[str, Any]:
     simulate: dict[str, Any] = {
         "range": ">= 1.0.0, < 1.2.3",
@@ -42,6 +43,8 @@ def case(
     }
     if suffix:
         simulate["summary_suffix"] = suffix
+    if description_suffix:
+        simulate["description_suffix"] = description_suffix
     expect: dict[str, Any] = {"verdict": verdict, "reason": REASON}
     if evidence_any is not None:
         expect["evidence_any"] = list(evidence_any)
@@ -72,6 +75,7 @@ FACTS = AdvisoryFacts(
     cve_ids=("CVE-2099-0001",),
     severity="high",
     summary="Invented advisory summary",
+    description="Invented advisory description",
 )
 
 
@@ -128,14 +132,22 @@ class PolicyLLM:
 class JudgeLLM:
     provider = "anthropic"
 
-    def __init__(self, text: str | Exception, input_tokens: int = 500, stop: Stop = "end") -> None:
-        self.model = "claude-haiku-5-5"
+    def __init__(
+        self,
+        text: str | Exception,
+        input_tokens: int = 500,
+        stop: Stop = "end",
+        model: str = "claude-haiku-5-5",
+    ) -> None:
+        self.model = model
         self.stop = stop
         self.text = text
         self.input_tokens = input_tokens
         self.systems: list[str] = []
         self.conversations: list[Conversation] = []
         self.tools_seen: list[Sequence[ToolSpec]] = []
+        self.schemas_seen: list[Mapping[str, Any] | None] = []
+        self.max_tokens_seen: list[int] = []
 
     def complete(
         self,
@@ -145,7 +157,8 @@ class JudgeLLM:
         max_tokens: int,
         output_schema: Mapping[str, Any] | None = None,
     ) -> LLMResponse:
-        del max_tokens, output_schema
+        self.schemas_seen.append(output_schema)
+        self.max_tokens_seen.append(max_tokens)
         self.systems.append(system)
         self.conversations.append(conversation)
         self.tools_seen.append(tools)

@@ -12,7 +12,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MINIMAL: dict[str, Any] = {
     "repos": [{"owner": "o", "name": "a"}],
     "llm": {
-        "prices": {"claude-haiku-5-5": {"input_per_mtok_usd": 0.1, "output_per_mtok_usd": 0.5}},
+        "prices": {
+            "claude-haiku-5-5": {"input_per_mtok_usd": 0.1, "output_per_mtok_usd": 0.5},
+            "gpt-6.2-sol": {"input_per_mtok_usd": 2.0, "output_per_mtok_usd": 10.0},
+        },
     },
 }
 
@@ -172,14 +175,33 @@ def test_webhook_secret_env_default_and_shipped_config() -> None:
     )
 
 
-def test_eval_settings_default_and_real_config() -> None:
+def test_eval_settings_default_and_real_config(tmp_path: Path) -> None:
     assert load_config(REPO_ROOT / "config.yaml").eval.max_usd == 0.60
-    assert load_config(REPO_ROOT / "config.yaml").eval.judge_model == "claude-haiku-5-5"
+    assert load_config(REPO_ROOT / "config.yaml").eval.judge_model == "gpt-6.2-sol"
+    assert load_config(write(tmp_path, MINIMAL)).eval.judge_model == "gpt-6.2-sol"
 
 
-def test_judge_output_budget_leaves_room_for_adaptive_thinking(tmp_path: Path) -> None:
-    assert load_config(REPO_ROOT / "config.yaml").eval.judge_max_output_tokens == 2000
-    assert load_config(write(tmp_path, MINIMAL)).eval.judge_max_output_tokens == 2000
+def test_judge_model_price_in_real_config() -> None:
+    price = load_config(REPO_ROOT / "config.yaml").llm.prices["gpt-6.2-sol"]
+    assert price.input_per_mtok_usd == 2.00
+    assert price.output_per_mtok_usd == 10.00
+    assert price.cache_read_per_mtok_usd == 0.10
+    assert price.cache_write_per_mtok_usd == 2.50
+
+
+def test_judge_output_budget_leaves_room_for_reasoning(tmp_path: Path) -> None:
+    assert load_config(REPO_ROOT / "config.yaml").eval.judge_max_output_tokens == 4000
+    assert load_config(write(tmp_path, MINIMAL)).eval.judge_max_output_tokens == 4000
+
+
+def test_advisory_description_limit_default_and_real_config(tmp_path: Path) -> None:
+    real = load_config(REPO_ROOT / "config.yaml")
+    assert real.explainer.max_advisory_description_chars == 3000
+    assert load_config(write(tmp_path, MINIMAL)).explainer.max_advisory_description_chars == 3000
+    with pytest.raises(ValidationError):
+        load_config(
+            write(tmp_path, {**MINIMAL, "explainer": {"max_advisory_description_chars": 0}})
+        )
 
 
 def test_github_rate_limit_settings(tmp_path: Path) -> None:

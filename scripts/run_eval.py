@@ -26,7 +26,6 @@ from sre_agent.config import Config, RepoRef, load_config
 from sre_agent.explainer import ToolDispatcher
 from sre_agent.github import GitHubClient, GitHubError
 from sre_agent.llm import LLMClient, make_llm_client
-from sre_agent.llm_anthropic import make_anthropic_client
 from sre_agent.telegram import TelegramClient, TelegramError
 from sre_agent.tools import RepoTools
 
@@ -69,12 +68,7 @@ def build_deps(config: Config, env: Mapping[str, str]) -> Deps:
         fetch=lambda ghsa: ev.fetch_advisory(github, ghsa),
         make_tools=lambda repo, sha: RepoTools(github, config, repo, sha),
         make_llm=make_llm,
-        judge=make_anthropic_client(
-            config.eval.judge_model,
-            config.llm.timeout_seconds,
-            config.llm.max_retries,
-            config.llm.oidc_audience,
-        ),
+        judge=make_llm(config.eval.judge_model),
         telegram=TelegramClient(token),
         chat_id=chat_id,
     )

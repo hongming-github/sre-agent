@@ -150,6 +150,7 @@ def _advisories(alerts: list[dict[str, Any]]) -> tuple[Advisory, ...]:
                 cve_ids=tuple(dict.fromkeys(cves)),
                 severity=cast(Severity, adv["severity"]),  # validated by the model
                 summary=adv.get("summary", ""),
+                description=adv.get("description") or "",
                 vulnerable_range=vuln.get("vulnerable_version_range", ""),
                 patched_version=(vuln.get("first_patched_version") or {}).get("identifier"),
                 published_at=_parse_dt(adv.get("published_at")),

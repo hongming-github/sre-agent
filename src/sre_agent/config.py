@@ -80,6 +80,7 @@ class Explainer(_Model):
     )
     max_file_bytes: PositiveInt = 100000
     max_search_results: PositiveInt = 20
+    max_advisory_description_chars: PositiveInt = 3000
 
 
 class Database(_Model):
@@ -128,8 +129,11 @@ class Eval(_Model):
     # Spend cap for one eval run (candidates plus judge, all models): no new call
     # starts once the total has reached it (plan task 21).
     max_usd: Annotated[float, Field(gt=0)] = 0.60
-    judge_model: str = "claude-haiku-5-5"  # always the Anthropic adapter, no tools
-    judge_max_output_tokens: PositiveInt = 2000  # room for adaptive thinking plus the JSON
+    # Different vendor from the Claude explainer, so it does not grade its own family.
+    # The provider follows the name (gpt-* OpenAI, claude-* Anthropic); no tools.
+    judge_model: str = "gpt-6.2-sol"
+    # Reasoning models spend output tokens thinking before the answer.
+    judge_max_output_tokens: PositiveInt = 4000
 
 
 class Config(_Model):

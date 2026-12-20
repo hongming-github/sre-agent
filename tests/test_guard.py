@@ -20,7 +20,10 @@ CONFIG = Config.model_validate(
     {
         "repos": [{"owner": "o", "name": "a"}, {"owner": "o", "name": "b"}],
         "llm": {
-            "prices": {"claude-haiku-5-5": {"input_per_mtok_usd": 0.1, "output_per_mtok_usd": 0.5}}
+            "prices": {
+                "claude-haiku-5-5": {"input_per_mtok_usd": 0.1, "output_per_mtok_usd": 0.5},
+                "gpt-6.2-sol": {"input_per_mtok_usd": 2.0, "output_per_mtok_usd": 10.0},
+            }
         },
     }
 )

@@ -189,7 +189,7 @@ def test_missing_env_is_a_setup_error(
     assert "set SRE_GITHUB_TOKEN in the environment" in capsys.readouterr().err
 
 
-def test_build_deps_wires_providers_by_model_name(monkeypatch: pytest.MonkeyPatch) -> None:
+def build_with_judge(monkeypatch: pytest.MonkeyPatch, judge_model: str) -> list[tuple[str, str]]:
     made: list[tuple[str, str]] = []
 
     def fake_make(config: Config) -> LLMClient:
@@ -197,10 +197,25 @@ def test_build_deps_wires_providers_by_model_name(monkeypatch: pytest.MonkeyPatc
         return PolicyLLM(config.llm.model)
 
     monkeypatch.setattr(run_eval, "make_llm_client", fake_make)
-    monkeypatch.setattr(run_eval, "make_anthropic_client", lambda *_a: JudgeLLM(JUDGE_OK))
     env = {"SRE_GITHUB_TOKEN": "t", "TELEGRAM_BOT_TOKEN": "1:x", "TELEGRAM_CHAT_ID": "42"}
-    deps = run_eval.build_deps(BASE, env)
+    config = BASE.model_copy(
+        update={"eval": BASE.eval.model_copy(update={"judge_model": judge_model})}
+    )
+    deps = run_eval.build_deps(config, env)
+    assert deps.judge.model == judge_model
     deps.make_llm("claude-haiku-5-5")
     deps.make_llm("gpt-6-luna")
-    assert made == [("anthropic", "claude-haiku-5-5"), ("openai", "gpt-6-luna")]
+    assert made[-2:] == [("anthropic", "claude-haiku-5-5"), ("openai", "gpt-6-luna")]
     assert deps.chat_id == "42"
+    return made[:-2]
+
+
+def test_build_deps_wires_providers_by_model_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    build_with_judge(monkeypatch, "claude-haiku-5-5")
+
+
+def test_judge_is_built_with_the_provider_of_its_model_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert build_with_judge(monkeypatch, "gpt-6.2-sol") == [("openai", "gpt-6.2-sol")]
+    assert build_with_judge(monkeypatch, "claude-haiku-5-5") == [("anthropic", "claude-haiku-5-5")]

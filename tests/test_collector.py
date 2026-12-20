@@ -68,8 +68,19 @@ def test_single_alert_pr_maps_all_fields() -> None:
     assert adv.severity == "high"
     assert adv.vulnerable_range == "< 16.5.2"
     assert adv.patched_version == "16.5.2"
+    assert adv.description == "d"
     assert (adv.scope, adv.relationship) == ("runtime", "direct")
     assert adv.published_at is not None
+
+
+def test_missing_or_null_description_becomes_empty() -> None:
+    alerts = load("dependabot_alerts.json")
+    del alerts[0]["security_advisory"]["description"]
+    alerts[1]["security_advisory"]["description"] = None
+    client, _ = client_for(alerts=alerts)
+    by = by_number(collect_repo(client, REPO))
+    assert by[11].advisories[0].description == ""
+    assert all(isinstance(a.description, str) for pr in by.values() for a in pr.advisories)
 
 
 def test_pr_fixing_two_alerts_collects_both_and_takes_worst_severity() -> None:
