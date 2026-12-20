@@ -38,7 +38,15 @@ class SetupError(Exception):
 
 
 def pbcopy(text: str) -> None:
+    """Copy to the macOS clipboard and check it landed (some embedded terminals cannot)."""
     subprocess.run(["pbcopy"], input=text, text=True, check=False)
+    if text:
+        got = subprocess.run(["pbpaste"], capture_output=True, text=True, check=False).stdout
+        if got != text:
+            raise SystemExit(
+                "FAIL the clipboard is not reachable from this terminal; "
+                "run the script in the macOS Terminal app instead"
+            )
 
 
 def new_secret() -> str:

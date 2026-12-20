@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -183,8 +184,13 @@ def test_default_url_is_the_production_project() -> None:
 def test_pbcopy_pipes_through_stdin(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[Any] = []
 
-    def fake_run(cmd: list[str], **kwargs: Any) -> None:
+    board = {"v": ""}
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> Any:
         calls.append((cmd, kwargs))
+        if cmd == ["pbcopy"]:
+            board["v"] = kwargs["input"]
+        return subprocess.CompletedProcess(cmd, 0, stdout=board["v"])
 
     monkeypatch.setattr(setup_webhook.subprocess, "run", fake_run)
     setup_webhook.pbcopy("value")
@@ -192,3 +198,12 @@ def test_pbcopy_pipes_through_stdin(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cmd == ["pbcopy"]
     assert kwargs["input"] == "value"
     assert "value" not in cmd
+
+
+def test_pbcopy_fails_loudly_when_clipboard_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(cmd: list[str], **_kwargs: Any) -> Any:
+        return subprocess.CompletedProcess(cmd, 0, stdout="something else")
+
+    monkeypatch.setattr(setup_webhook.subprocess, "run", fake_run)
+    with pytest.raises(SystemExit, match="Terminal app"):
+        setup_webhook.pbcopy("value")
