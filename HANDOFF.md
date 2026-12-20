@@ -53,10 +53,9 @@ Last updated: 2026-12-20
   - A permission 403 is retried like a rate limit (costs about 6 s) before the run reports stage `github`.
   - Not yet seen live: production deployment lookup (environment name `Production`) and the full daily path with a real PR; both come with task 22.
 - Task 17 manual dispatch 2026-12-19 (run 50507516366, a Saturday, no open PRs): connected to Supabase, GitHub and Telegram config fine, 0 messages, exit 0. First scheduled run: next day 10:00 SGT.
-- Next: task 21 (estimate given to owner: about US$0.30) or 20.
 - Idea for later (not in plan): enable Dependabot on sre-agent itself (uv + github-actions), and pin CI actions to commit SHAs.
 
-## Task 20 owner steps (code written 2026-12-20, nothing deployed yet)
+## Task 20 owner steps (done 2026-12-20; keep for reruns)
 The webhook is `api/telegram.py` + `src/sre_agent/webhook.py`. Until all five Vercel variables exist, every POST answers 503 and logs the missing name.
 1. Vercel → Project sre-agent → Settings → Environment Variables (Production). Names only, values never go in this repo:
    - `SRE_GITHUB_TOKEN`: the fine-grained PAT. It needs Contents and Pull requests read/write (merge, comment, close) plus the read permissions from task 2.
@@ -67,3 +66,9 @@ The webhook is `api/telegram.py` + `src/sre_agent/webhook.py`. Until all five Ve
 3. Run `uv run python scripts/setup_webhook.py`. It asks for the bot token (hidden), copies a fresh secret to the clipboard, waits while you paste it into Vercel and redeploy, checks the deployment accepts it (403 = not deployed yet, 503 = another variable missing), then calls `setWebhook` (callback_query only, pending updates dropped) and prints `getWebhookInfo`.
 4. Verify: a POST without the secret header returns 403; a tap on a sandbox PR merges it (task 22).
 Order matters: step 1 database URL and the other three variables first, webhook script last. Rerunning `setup_database.py` later rotates the password, so always use `--copy-url` and redeploy.
+
+- Task 20 done 2026-12-20. Five Vercel variables set (Production), `sre_agent` password rotated (GitHub secret and Vercel hold the same URL), webhook registered. Live check: no header 403, wrong header 403, GET 200; getWebhookInfo url correct, pending 0, allowed_updates callback_query.
+  - Outcome is sent as a reply to the original message and its buttons are removed, so the original facts stay readable (resolves the task 19 note).
+  - The Claude desktop app's terminal pane cannot reach the macOS clipboard; run both setup scripts in Terminal.app. The scripts now check the copy landed and fail loudly otherwise.
+  - Not yet seen live: a real tap (merge, reject, deny replies). Comes with task 22.
+- Next: task 21 (estimate given to owner: about US$0.30), then 22.
