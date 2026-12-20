@@ -34,6 +34,7 @@ flowchart LR
 
 More detail: [docs/architecture.md](docs/architecture.md) (diagrams),
 [docs/eval.md](docs/eval.md) (how the explainer is evaluated),
+[docs/writeup-notes.md](docs/writeup-notes.md) (numbers and lessons, in Chinese),
 [docs/prd.md](docs/prd.md), [docs/plan.md](docs/plan.md),
 [docs/adr/](docs/adr/).
 
