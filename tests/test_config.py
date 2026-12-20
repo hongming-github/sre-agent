@@ -176,6 +176,23 @@ def test_eval_settings_default_and_real_config() -> None:
     assert load_config(REPO_ROOT / "config.yaml").eval.judge_model == "claude-haiku-5-5"
 
 
+def test_judge_output_budget_leaves_room_for_adaptive_thinking(tmp_path: Path) -> None:
+    assert load_config(REPO_ROOT / "config.yaml").eval.judge_max_output_tokens == 2000
+    assert load_config(write(tmp_path, MINIMAL)).eval.judge_max_output_tokens == 2000
+
+
+def test_github_rate_limit_settings(tmp_path: Path) -> None:
+    for cfg in (load_config(REPO_ROOT / "config.yaml"), load_config(write(tmp_path, MINIMAL))):
+        assert cfg.github.rate_limit_retries == 2
+        assert cfg.github.rate_limit_max_wait_seconds == 65
+
+
+@pytest.mark.parametrize("bad", [{"rate_limit_retries": -1}, {"rate_limit_max_wait_seconds": -1}])
+def test_github_rate_limit_settings_reject_negatives(tmp_path: Path, bad: dict[str, int]) -> None:
+    with pytest.raises(ValidationError):
+        load_config(write(tmp_path, {**MINIMAL, "github": bad}))
+
+
 def test_eval_judge_model_needs_a_price(tmp_path: Path) -> None:
     data = {**MINIMAL, "eval": {"judge_model": "no-such-model"}}
     with pytest.raises(ValidationError):

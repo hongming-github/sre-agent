@@ -316,6 +316,42 @@ def test_parse_judge_truncates_note_and_tolerates_non_string_note() -> None:
     assert ev.parse_judge(odd).note == ""
 
 
+def test_parse_judge_error_categories() -> None:
+    assert ev.parse_judge("").error == "empty"
+    assert ev.parse_judge("   ").error == "empty"
+    assert ev.parse_judge("no braces").error == "bad_json"
+    assert ev.parse_judge("{broken}").error == "bad_json"
+    assert ev.parse_judge("[1, 2]").error == "bad_json"
+    assert ev.parse_judge('{"verdict_matches_reference": true}').error == "missing_keys"
+    assert ev.parse_judge(JUDGE_OK).error == ""
+
+
+class StatusError(Exception):
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def test_judge_call_failure_records_class_name_and_status_never_the_message() -> None:
+    result = judged(JudgeLLM(StatusError("SECRET-BODY request content", 400)))
+    assert result.status == "error"
+    assert result.error == "StatusError 400"
+    assert "SECRET" not in result.model_dump_json()
+
+
+def test_judge_call_failure_without_status_records_class_name_only() -> None:
+    assert judged(JudgeLLM(TimeoutError("secret"))).error == "TimeoutError"
+
+
+def test_judge_truncated_response_that_fails_to_parse_is_max_tokens() -> None:
+    result = judged(JudgeLLM("", stop="max_tokens"))
+    assert (result.status, result.error) == ("error", "max_tokens")
+
+
+def test_judge_truncated_but_parseable_response_is_still_used() -> None:
+    assert judged(JudgeLLM(JUDGE_OK, stop="max_tokens")).status == "pass"
+
+
 def judged(judge: JudgeLLM, exp: Explanation | None = None) -> ev.JudgeResult:
     c = golden([case("c1")]).cases[0]
     pr = ev.build_pr(c, FACTS, RepoRef(owner="o", name="a"), SHA_A)
@@ -465,6 +501,19 @@ def test_judge_errors_are_counted_separately_from_passes() -> None:
     result = run([case("c1")], {"m1": "exposed"}, judge=JudgeLLM("garbage"))
     agg = ev.aggregate(result)[0]
     assert (agg.judge_pass, agg.judge_errors) == (0, 1)
+
+
+def test_aggregate_line_and_summary_show_judge_error_categories() -> None:
+    result = run([case("c1")], {"m1": "exposed"}, judge=JudgeLLM(StatusError("x", 400)))
+    assert ev.aggregate(result)[0].judge_error_kinds == {"StatusError 400": 1}
+    assert "judge_errors=1 (StatusError 400 x1)" in ev.aggregate_lines(result)[1]
+    assert "StatusError 400" in ev.render_summary_md(result, "t")
+    assert "StatusError 400" in json.dumps(ev.summary_json(result, "t"))
+
+
+def test_aggregate_line_without_judge_errors_has_no_breakdown() -> None:
+    result = run([case("c1")], {"m1": "exposed"})
+    assert "judge_errors=0 injection_ok" in ev.aggregate_lines(result)[1]
 
 
 # --------------------------------------------------------------- aggregates

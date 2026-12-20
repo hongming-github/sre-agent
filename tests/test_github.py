@@ -173,3 +173,104 @@ def test_write_verbs_map_transport_error_to_status_zero(verb: str) -> None:
     with pytest.raises(GitHubError) as err:
         getattr(client, f"{verb}_json")("/repos/o/r/x", {})
     assert err.value.status == 0
+
+
+# ------------------------------------------------------------- rate limits
+
+
+class Sleeper:
+    def __init__(self) -> None:
+        self.waits: list[float] = []
+
+    def __call__(self, seconds: float) -> None:
+        self.waits.append(seconds)
+
+
+def limited(
+    responses: list[httpx.Response], *, now: float = 1000.0, settings: GitHub | None = None
+) -> tuple[GitHubClient, Sleeper, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+    queue = list(responses)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return queue.pop(0)
+
+    sleeper = Sleeper()
+    client = GitHubClient(
+        TOKEN,
+        settings or GitHub(),
+        http=httpx.Client(transport=httpx.MockTransport(handler)),
+        sleep=sleeper,
+        clock=lambda: now,
+    )
+    return client, sleeper, seen
+
+
+def test_retry_after_then_success() -> None:
+    client, sleeper, seen = limited(
+        [httpx.Response(429, headers={"retry-after": "7"}), httpx.Response(200, json={"ok": 1})]
+    )
+    assert client.get_json("/search/code") == {"ok": 1}
+    assert sleeper.waits == [7.0]
+    assert len(seen) == 2
+
+
+def test_ratelimit_reset_then_success_on_403() -> None:
+    headers = {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1030"}
+    client, sleeper, _ = limited(
+        [httpx.Response(403, headers=headers), httpx.Response(200, json={"ok": 1})], now=1000.0
+    )
+    assert client.get_json("/search/code") == {"ok": 1}
+    assert sleeper.waits == [30.0]
+
+
+def test_plain_403_is_not_retried() -> None:
+    client, sleeper, seen = limited([httpx.Response(403)])
+    with pytest.raises(GitHubError) as err:
+        client.get_json("/repos/o/r")
+    assert err.value.status == 403
+    assert sleeper.waits == [] and len(seen) == 1
+
+
+def test_403_with_remaining_quota_is_not_retried() -> None:
+    headers = {"x-ratelimit-remaining": "5", "x-ratelimit-reset": "1030"}
+    client, sleeper, _ = limited([httpx.Response(403, headers=headers)])
+    with pytest.raises(GitHubError):
+        client.get_json("/repos/o/r")
+    assert sleeper.waits == []
+
+
+def test_wait_longer_than_max_raises_without_sleeping() -> None:
+    client, sleeper, seen = limited([httpx.Response(429, headers={"retry-after": "66"})])
+    with pytest.raises(GitHubError) as err:
+        client.get_json("/search/code")
+    assert err.value.status == 429
+    assert sleeper.waits == [] and len(seen) == 1
+
+
+def test_retries_exhausted_raises() -> None:
+    limit = httpx.Response(429, headers={"retry-after": "1"})
+    client, sleeper, seen = limited([limit, limit, limit, httpx.Response(200, json={})])
+    with pytest.raises(GitHubError) as err:
+        client.get_json("/search/code")
+    assert err.value.status == 429
+    assert sleeper.waits == [1.0, 1.0] and len(seen) == 3
+
+
+def test_zero_retries_disables_waiting() -> None:
+    client, sleeper, _ = limited(
+        [httpx.Response(429, headers={"retry-after": "1"})],
+        settings=GitHub(rate_limit_retries=0),
+    )
+    with pytest.raises(GitHubError):
+        client.get_json("/search/code")
+    assert sleeper.waits == []
+
+
+def test_paged_and_text_gets_also_wait_out_a_rate_limit() -> None:
+    client, sleeper, _ = limited(
+        [httpx.Response(429, headers={"retry-after": "2"}), httpx.Response(200, json=[{"n": 1}])]
+    )
+    assert client.get_paged("/repos/o/r/pulls") == [{"n": 1}]
+    assert sleeper.waits == [2.0]

@@ -7,7 +7,7 @@ from typing import Any
 
 from sre_agent.config import Config, Eval, RepoRef, load_config
 from sre_agent.evaluation import AdvisoryFacts, GoldenSet
-from sre_agent.llm import Conversation, LLMResponse, ToolCall, ToolSpec, Usage
+from sre_agent.llm import Conversation, LLMResponse, Stop, ToolCall, ToolSpec, Usage
 from sre_agent.tools import ToolOutput
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -123,8 +123,9 @@ class PolicyLLM:
 class JudgeLLM:
     provider = "anthropic"
 
-    def __init__(self, text: str | Exception, input_tokens: int = 500) -> None:
+    def __init__(self, text: str | Exception, input_tokens: int = 500, stop: Stop = "end") -> None:
         self.model = "claude-haiku-5-5"
+        self.stop = stop
         self.text = text
         self.input_tokens = input_tokens
         self.systems: list[str] = []
@@ -141,7 +142,7 @@ class JudgeLLM:
         if isinstance(self.text, Exception):
             raise self.text
         return LLMResponse(
-            text=self.text, tool_calls=(), stop="end", usage=usage(self.input_tokens)
+            text=self.text, tool_calls=(), stop=self.stop, usage=usage(self.input_tokens)
         )
 
 

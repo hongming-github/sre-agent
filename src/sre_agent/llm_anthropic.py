@@ -48,10 +48,12 @@ class AnthropicClient:
             max_tokens=max_tokens,
             system=system,
             messages=_messages(conversation),
+            # An empty tools list is rejected: leave the parameter out entirely.
             tools=[
                 ToolParam(name=t.name, description=t.description, input_schema=t.input_schema)
                 for t in tools
-            ],
+            ]
+            or anthropic.omit,
             cache_control={"type": "ephemeral"},
         )
         blocks = [b.model_dump(exclude_none=True) for b in message.content]

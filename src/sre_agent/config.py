@@ -94,6 +94,10 @@ class GitHub(_Model):
     api_version: str = "2022-11-28"
     timeout_seconds: Annotated[float, Field(gt=0)] = 20.0
     per_page: Annotated[int, Field(ge=1, le=100)] = 100  # GitHub's maximum is 100
+    # Rate-limited GETs (429, or 403 with retry-after / exhausted quota) are waited out:
+    # at most this many retries, and never a single sleep longer than the max wait.
+    rate_limit_retries: Annotated[int, Field(ge=0, le=10)] = 2
+    rate_limit_max_wait_seconds: Annotated[float, Field(ge=0)] = 65
 
 
 class Ci(_Model):
@@ -124,7 +128,7 @@ class Eval(_Model):
     # starts once the total has reached it (plan task 21).
     max_usd: Annotated[float, Field(gt=0)] = 0.60
     judge_model: str = "claude-haiku-5-5"  # always the Anthropic adapter, no tools
-    judge_max_output_tokens: PositiveInt = 600
+    judge_max_output_tokens: PositiveInt = 2000  # room for adaptive thinking plus the JSON
 
 
 class Config(_Model):

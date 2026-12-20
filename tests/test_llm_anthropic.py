@@ -175,3 +175,20 @@ def test_api_error_propagates() -> None:
     convo.add_user("q")
     with pytest.raises(anthropic.APIStatusError):
         AnthropicClient("claude-haiku-5-5", sdk).complete("s", convo, TOOLS, 10)
+
+
+def test_tools_parameter_is_omitted_when_there_are_no_tools() -> None:
+    client, bodies = client_for([load("anthropic_final.json")])
+    convo = Conversation()
+    convo.add_user("hello")
+    client.complete("sys", convo, (), 100)
+    assert "tools" not in bodies[0]
+    assert bodies[0]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_tools_parameter_is_sent_when_there_are_tools() -> None:
+    client, bodies = client_for([load("anthropic_final.json")])
+    convo = Conversation()
+    convo.add_user("hello")
+    client.complete("sys", convo, TOOLS, 100)
+    assert len(bodies[0]["tools"]) == 1

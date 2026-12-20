@@ -181,3 +181,17 @@ def test_api_error_propagates() -> None:
     sdk = openai.OpenAI(api_key="test-key", http_client=http, max_retries=0)
     with pytest.raises(openai.APIStatusError):
         ask(OpenAIClient("gpt-6-luna", sdk))
+
+
+def test_tools_parameter_is_omitted_when_there_are_no_tools() -> None:
+    client, bodies = client_for([load("openai_final.json")])
+    convo = Conversation()
+    convo.add_user("q")
+    client.complete("sys", convo, (), 100)
+    assert "tools" not in bodies[0]
+
+
+def test_tools_parameter_is_sent_when_there_are_tools() -> None:
+    client, bodies = client_for([load("openai_final.json")])
+    ask(client)
+    assert len(bodies[0]["tools"]) == 1

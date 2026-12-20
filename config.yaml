@@ -63,6 +63,8 @@ github:
   api_version: "2022-11-28"
   timeout_seconds: 20
   per_page: 100
+  rate_limit_retries: 2  # waits for retry-after / x-ratelimit-reset, e.g. code search (10/min)
+  rate_limit_max_wait_seconds: 65  # a longer wait raises instead of sleeping
 
 ci:
   # Workflow names, as in the site repos' build.yml and smoke.yml.
@@ -83,4 +85,4 @@ daily:
 eval:
   max_usd: 0.60  # plan task 21: stop starting calls once candidates plus judge reach this
   judge_model: claude-haiku-5-5  # Anthropic adapter, no tools, blind to the candidate model
-  judge_max_output_tokens: 600
+  judge_max_output_tokens: 2000  # room for adaptive thinking plus the JSON

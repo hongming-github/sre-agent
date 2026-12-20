@@ -5,6 +5,8 @@ module only moves JSON and text. An `httpx.Client` can be injected so tests run
 over `httpx.MockTransport`.
 """
 
+import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urljoin
 
@@ -29,8 +31,16 @@ class GitHubError(Exception):
 
 class GitHubClient:
     def __init__(
-        self, token: str, settings: GitHub | None = None, *, http: httpx.Client | None = None
+        self,
+        token: str,
+        settings: GitHub | None = None,
+        *,
+        http: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.time,  # epoch seconds, for x-ratelimit-reset
     ) -> None:
+        self._sleep = sleep
+        self._clock = clock
         self._settings = settings or GitHub()
         self._token = token
         self._base = self._settings.api_url.rstrip("/")
@@ -47,7 +57,43 @@ class GitHubClient:
             headers["Authorization"] = f"Bearer {self._token}"
         return headers
 
+    def _rate_limit_wait(self, resp: httpx.Response) -> float | None:
+        """Seconds to wait if `resp` is a rate-limit response, else None.
+
+        A plain 403 (permissions) has neither header and is not a rate limit.
+        """
+        if resp.status_code not in (403, 429):
+            return None
+        retry_after = resp.headers.get("retry-after")
+        if retry_after is not None:
+            try:
+                return max(0.0, float(retry_after))
+            except ValueError:
+                return None
+        if resp.headers.get("x-ratelimit-remaining") == "0":
+            try:
+                return max(0.0, float(resp.headers["x-ratelimit-reset"]) - self._clock())
+            except (KeyError, ValueError):
+                return None
+        return None
+
     def _request(
+        self, url: str, path: str, params: dict[str, Any] | None = None, *, auth: bool = True
+    ) -> httpx.Response:
+        retries = 0
+        while True:
+            resp = self._request_once(url, path, params, auth=auth)
+            wait = self._rate_limit_wait(resp)
+            if (
+                wait is None
+                or retries >= self._settings.rate_limit_retries
+                or wait > self._settings.rate_limit_max_wait_seconds
+            ):
+                return resp
+            retries += 1
+            self._sleep(wait)
+
+    def _request_once(
         self, url: str, path: str, params: dict[str, Any] | None = None, *, auth: bool = True
     ) -> httpx.Response:
         try:

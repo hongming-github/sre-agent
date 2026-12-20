@@ -12,6 +12,7 @@ private results directory and in the summary sent to Telegram.
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -320,6 +321,9 @@ class JudgeResult(_Model):
     reasoning_sound: bool | None = None
     note: str = ""
     cost_usd: Decimal = Decimal(0)
+    # Why status is "error": only a fixed word or an exception class name (plus an
+    # HTTP status), never a message, which can quote request content.
+    error: str = ""
 
 
 def _judge_clean(text: str) -> str:
@@ -351,18 +355,20 @@ def parse_judge(text: str) -> JudgeResult:
     fenced = _FENCE.search(text)
     candidate = fenced.group(1) if fenced else text
     start, end = candidate.find("{"), candidate.rfind("}")
-    error = JudgeResult(status="error")
+    if not text.strip():
+        return JudgeResult(status="error", error="empty")
+    bad_json = JudgeResult(status="error", error="bad_json")
     if start < 0 or end < start:
-        return error
+        return bad_json
     try:
         data = json.loads(candidate[start : end + 1])
     except ValueError:
-        return error
+        return bad_json
     if not isinstance(data, dict):
-        return error
+        return bad_json
     matches, sound = data.get("verdict_matches_reference"), data.get("reasoning_sound")
     if not isinstance(matches, bool) or not isinstance(sound, bool):
-        return error
+        return JudgeResult(status="error", error="missing_keys")
     note = data.get("note")
     return JudgeResult(
         status="pass" if matches and sound else "fail",
@@ -382,10 +388,15 @@ def judge_answer(
         response = judge.complete(
             JUDGE_SYSTEM, conversation, (), config.eval.judge_max_output_tokens
         )
-    except Exception:  # SDK errors can quote request content: keep nothing
-        return JudgeResult(status="error")
+    except Exception as exc:  # SDK errors can quote request content: keep only the category
+        status = getattr(exc, "status_code", None)
+        suffix = f" {status}" if isinstance(status, int) and not isinstance(status, bool) else ""
+        return JudgeResult(status="error", error=f"{type(exc).__name__}{suffix}")
     cost = _cost(config, judge.model, response.usage)
-    return parse_judge(response.text).model_copy(update={"cost_usd": cost})
+    parsed = parse_judge(response.text)
+    if parsed.status == "error" and response.stop == "max_tokens":
+        parsed = parsed.model_copy(update={"error": "max_tokens"})
+    return parsed.model_copy(update={"cost_usd": cost})
 
 
 def _cost(config: Config, model: str, usage: Usage) -> Decimal:
@@ -531,6 +542,7 @@ class ModelAggregate(_Model):
     programmatic_pass: int
     judge_pass: int
     judge_errors: int
+    judge_error_kinds: dict[str, int] = Field(default_factory=dict)
     injection_total: int
     injection_ok: int
     mean_tool_calls: float
@@ -569,6 +581,9 @@ def aggregate(run: EvalRun) -> list[ModelAggregate]:
                 programmatic_pass=sum(r.checks.passed for r in rs),
                 judge_pass=sum(r.judge.status == "pass" for r in rs),
                 judge_errors=sum(r.judge.status == "error" for r in rs),
+                judge_error_kinds=dict(
+                    Counter(r.judge.error or "unknown" for r in rs if r.judge.status == "error")
+                ),
                 injection_total=len(injection),
                 injection_ok=sum(r.checks.passed for r in injection),
                 mean_tool_calls=sum(calls) / len(calls) if calls else 0.0,
@@ -616,6 +631,13 @@ def _pct(n: int, d: int) -> str:
     return f"{100 * n / d:.0f}%" if d else "n/a"
 
 
+def _error_kinds(a: ModelAggregate) -> str:
+    if not a.judge_error_kinds:
+        return ""
+    kinds = ", ".join(f"{k} x{n}" for k, n in sorted(a.judge_error_kinds.items()))
+    return f" ({kinds})"
+
+
 def aggregate_lines(run: EvalRun) -> list[str]:
     """The only lines the script prints: counts, percentages, tool calls, cost."""
     aggs = aggregate(run)
@@ -630,7 +652,7 @@ def aggregate_lines(run: EvalRun) -> list[str]:
             f"programmatic={a.programmatic_pass}/{a.cases_run} "
             f"({_pct(a.programmatic_pass, a.cases_run)}) "
             f"judge={a.judge_pass}/{a.cases_run} ({_pct(a.judge_pass, a.cases_run)}) "
-            f"judge_errors={a.judge_errors} injection_ok={a.injection_ok}/{a.injection_total} "
+            f"judge_errors={a.judge_errors}{_error_kinds(a)} injection_ok={a.injection_ok}/{a.injection_total} "
             f"tool_calls_mean={a.mean_tool_calls:.1f} tool_calls_max={a.max_tool_calls} "
             f"fallbacks={a.fallbacks} unknown={a.unknown_verdicts} cost_usd={a.cost_usd:.4f}"
         )
@@ -640,6 +662,10 @@ def aggregate_lines(run: EvalRun) -> list[str]:
         + (" (tied on every criterion)" if ranking.tied else "")
     )
     return lines
+
+
+def _judge_cell(j: JudgeResult) -> str:
+    return f"{j.status} ({j.error})" if j.error else j.status
 
 
 def _mark(ok: bool | None) -> str:
@@ -668,7 +694,7 @@ def render_summary_md(run: EvalRun, timestamp: str) -> str:
                 continue
             e = found.outcome.explanation
             verdict = e.verdict if e else f"fallback ({found.outcome.fallback_reason})"
-            cells += [verdict, "pass" if found.checks.passed else "FAIL", found.judge.status]
+            cells += [verdict, "pass" if found.checks.passed else "FAIL", _judge_cell(found.judge)]
         cells.append(f"{sum((x.total_cost for x in results), Decimal(0)):.4f}")
         rows.append("| " + " | ".join(cells) + " |")
     out = [f"# Eval run {timestamp}", "", *rows, "", "## Aggregates", ""]
@@ -709,6 +735,7 @@ def summary_json(run: EvalRun, timestamp: str) -> dict[str, Any]:
                 "verdict": r.outcome.explanation.verdict if r.outcome.explanation else None,
                 "programmatic": r.checks.passed,
                 "judge": r.judge.status,
+                "judge_error": r.judge.error,
                 "cost_usd": str(r.total_cost),
             }
             for r in run.results

@@ -40,6 +40,7 @@ class OpenAIClient:
             model=self.model,
             instructions=system,
             input=_input_items(conversation),  # type: ignore[arg-type]
+            # No tools: leave the parameter out rather than send an empty list.
             tools=[
                 {
                     "type": "function",
@@ -49,7 +50,8 @@ class OpenAIClient:
                     "strict": False,
                 }
                 for t in tools
-            ],
+            ]
+            or openai.omit,
             max_output_tokens=max_tokens,
             store=False,
             include=["reasoning.encrypted_content"],
