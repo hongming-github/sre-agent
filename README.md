@@ -49,8 +49,8 @@ Each site repo needs:
    `.github/workflows/smoke.yml` (runs on `deployment_status`, job named `smoke`).
    Copy both, plus the `smoke/` folder, from an existing site and edit the page list.
 3. Secret `VERCEL_AUTOMATION_BYPASS_SECRET`, from Vercel → Project → Settings →
-   Deployment Protection. Add it as an Actions secret and also as a Dependabot
-   secret.
+   Deployment Protection, as an Actions secret. Smoke runs are started by
+   `vercel[bot]`, not Dependabot, so they get Actions secrets even on Dependabot PRs.
 4. In Vercel, Settings → Git → `deployment_status` Events on. A new project has
    it off, and then smoke never runs.
 5. The fine-grained token behind `SRE_GITHUB_TOKEN` must include the repo
