@@ -207,3 +207,31 @@ def test_pbcopy_fails_loudly_when_clipboard_unreachable(monkeypatch: pytest.Monk
     monkeypatch.setattr(setup_webhook.subprocess, "run", fake_run)
     with pytest.raises(SystemExit, match="Terminal app"):
         setup_webhook.pbcopy("value")
+
+
+def test_info_mode_is_read_only_and_never_prints_the_token(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        method = request.url.path.rsplit("/", 1)[-1]
+        seen.append(method)
+        result = (
+            {"username": "demo_bot"}
+            if method == "getMe"
+            else {
+                "url": "https://x/api/telegram",
+                "pending_update_count": 2,
+                "last_error_message": "Wrong response from the webhook: 403 Forbidden",
+            }
+        )
+        return httpx.Response(200, json={"ok": True, "result": result})
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    code = setup_webhook.main(["--info"], getpass_fn=lambda _: "123:SECRET", http=http)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert seen == ["getMe", "getWebhookInfo"]
+    assert "@demo_bot" in out and "403 Forbidden" in out
+    assert "SECRET" not in out

@@ -104,6 +104,22 @@ def _wait_until_deployed(
     return False
 
 
+def _print_info(client: httpx.Client, token: str) -> int:
+    try:
+        me = telegram_call(client, token, "getMe", {})
+        info = telegram_call(client, token, "getWebhookInfo", {})
+    except SetupError as exc:
+        print(f"FAIL {exc}")
+        return 1
+    me = me if isinstance(me, dict) else {}
+    info = info if isinstance(info, dict) else {}
+    print(f"bot: @{me.get('username')}")
+    for key in ("url", "pending_update_count", "last_error_date", "last_error_message"):
+        print(f"{key}: {info.get(key)}")
+    print(f"allowed_updates: {json.dumps(info.get('allowed_updates'))}")
+    return 0
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -114,6 +130,9 @@ def main(
 ) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--url", default=DEFAULT_URL, help=f"webhook URL (default {DEFAULT_URL})")
+    ap.add_argument(
+        "--info", action="store_true", help="read-only: print the bot name and webhook status"
+    )
     args = ap.parse_args(argv)
 
     client = http or httpx.Client()
@@ -121,6 +140,8 @@ def main(
     if not token:
         print("FAIL no token given")
         return 1
+    if args.info:
+        return _print_info(client, token)
     secret = new_secret()
     try:
         copy(secret)
