@@ -46,7 +46,7 @@ class ModelPrice(_Model):
 class LLM(_Model):
     provider: Literal["anthropic", "openai"] = "anthropic"
     model: str = "claude-haiku-5-5"
-    max_tool_calls: Annotated[int, Field(ge=1, le=20)] = 8
+    max_tool_calls: Annotated[int, Field(ge=1, le=20)] = 12
     max_input_tokens_per_pr: PositiveInt = 60000
     max_output_tokens: PositiveInt = 4000  # per call
     timeout_seconds: Annotated[float, Field(gt=0)] = 60.0

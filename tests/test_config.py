@@ -32,6 +32,7 @@ def test_real_config_loads_with_repos_in_order() -> None:
         "hongming-github/sre-sandbox",
     ]
     assert cfg.llm.model == "claude-haiku-5-5"
+    assert cfg.llm.max_tool_calls == 12
 
 
 def test_minimal_config_gets_defaults(tmp_path: Path) -> None:
@@ -39,7 +40,7 @@ def test_minimal_config_gets_defaults(tmp_path: Path) -> None:
     assert cfg.schedule.heartbeat_weekday == "MON"
     assert cfg.telegram.chat_id_env == "TELEGRAM_CHAT_ID"
     assert cfg.llm.provider == "anthropic"
-    assert cfg.llm.max_tool_calls == 8
+    assert cfg.llm.max_tool_calls == 12
     assert cfg.database.url_env == "SRE_DATABASE_URL"
     assert cfg.database.schema_name == "sre"
 

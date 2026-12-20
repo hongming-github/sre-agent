@@ -24,7 +24,7 @@ telegram:
 llm:
   provider: anthropic
   model: claude-haiku-5-5
-  max_tool_calls: 8
+  max_tool_calls: 12
   max_input_tokens_per_pr: 60000
   max_output_tokens: 4000  # per call
   timeout_seconds: 60
