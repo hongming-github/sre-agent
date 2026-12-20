@@ -29,6 +29,7 @@ def test_real_config_loads_with_repos_in_order() -> None:
         "hongming-github/xploreurself-home",
         "hongming-github/WhatToEat",
         "hongming-github/Exam-Preparation",
+        "hongming-github/sre-sandbox",
     ]
     assert cfg.llm.model == "claude-haiku-5-5"
 

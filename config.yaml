@@ -7,6 +7,7 @@ repos:
   - {owner: hongming-github, name: xploreurself-home}
   - {owner: hongming-github, name: WhatToEat}
   - {owner: hongming-github, name: Exam-Preparation}
+  - {owner: hongming-github, name: sre-sandbox}  # task 22 sandbox; keep this slot even after removal so index 3 is never reused
 
 schedule:
   cron: "7 2 * * *"  # 10:07 Asia/Singapore (02:07 UTC), off the hour to avoid GitHub queueing
