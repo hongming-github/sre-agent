@@ -124,6 +124,7 @@ def test_new_llm_tunables_have_defaults_and_are_in_config_yaml() -> None:
     assert cfg.llm.max_output_tokens == 4000
     assert cfg.llm.timeout_seconds == 60
     assert cfg.llm.max_retries == 2
+    assert cfg.llm.oidc_audience == "https://api.anthropic.com"
 
 
 @pytest.mark.parametrize(

@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sre_agent.config import Config, RepoRef
 from sre_agent.explainer import ToolDispatcher, explain, render_facts
 from sre_agent.github import GitHubClient
-from sre_agent.llm import Conversation, LLMClient, Usage, cost_usd
+from sre_agent.llm import Conversation, LLMClient, Usage, cost_usd, error_category
 from sre_agent.models import (
     Advisory,
     Explanation,
@@ -389,9 +389,7 @@ def judge_answer(
             JUDGE_SYSTEM, conversation, (), config.eval.judge_max_output_tokens
         )
     except Exception as exc:  # SDK errors can quote request content: keep only the category
-        status = getattr(exc, "status_code", None)
-        suffix = f" {status}" if isinstance(status, int) and not isinstance(status, bool) else ""
-        return JudgeResult(status="error", error=f"{type(exc).__name__}{suffix}")
+        return JudgeResult(status="error", error=error_category(exc))
     cost = _cost(config, judge.model, response.usage)
     parsed = parse_judge(response.text)
     if parsed.status == "error" and response.stop == "max_tokens":

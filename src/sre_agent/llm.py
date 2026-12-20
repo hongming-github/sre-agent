@@ -5,6 +5,7 @@ adapter converts a `Conversation` to its own wire format and the response back
 to `LLMResponse`.
 """
 
+import re
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Protocol
@@ -152,8 +153,33 @@ def make_llm_client(config: Config) -> LLMClient:
         from sre_agent.llm_anthropic import make_anthropic_client
 
         return make_anthropic_client(
-            config.llm.model, config.llm.timeout_seconds, config.llm.max_retries
+            config.llm.model,
+            config.llm.timeout_seconds,
+            config.llm.max_retries,
+            config.llm.oidc_audience,
         )
     from sre_agent.llm_openai import make_openai_client
 
     return make_openai_client(config.llm.model, config.llm.timeout_seconds, config.llm.max_retries)
+
+
+_OAUTH_CODE_MAX = 40
+
+
+def error_category(exc: BaseException) -> str:
+    """Class name, HTTP status and OAuth `error` code (RFC 6749) of an SDK error.
+
+    Never the message, `error_description` or any other body field: those can
+    quote request content or credentials, and Actions logs here are public.
+    """
+    parts = [type(exc).__name__]
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool):
+        parts.append(str(status))
+    body = getattr(exc, "body", None)
+    code = body.get("error") if isinstance(body, dict) else None
+    if isinstance(code, str):
+        code = re.sub(r"[^a-z_]", "", code[:_OAUTH_CODE_MAX])
+        if code:
+            parts.append(code)
+    return " ".join(parts)

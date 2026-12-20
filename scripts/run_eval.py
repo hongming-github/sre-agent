@@ -70,7 +70,10 @@ def build_deps(config: Config, env: Mapping[str, str]) -> Deps:
         make_tools=lambda repo, sha: RepoTools(github, config, repo, sha),
         make_llm=make_llm,
         judge=make_anthropic_client(
-            config.eval.judge_model, config.llm.timeout_seconds, config.llm.max_retries
+            config.eval.judge_model,
+            config.llm.timeout_seconds,
+            config.llm.max_retries,
+            config.llm.oidc_audience,
         ),
         telegram=TelegramClient(token),
         chat_id=chat_id,

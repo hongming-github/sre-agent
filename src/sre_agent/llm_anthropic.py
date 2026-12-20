@@ -1,9 +1,11 @@
 """Anthropic Messages API adapter."""
 
-from collections.abc import Sequence
+import os
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import anthropic
+from anthropic.lib.credentials import WorkloadIdentityCredentials
 from anthropic.types import ToolParam
 
 from sre_agent.llm import (
@@ -17,6 +19,7 @@ from sre_agent.llm import (
     Usage,
     UserTurn,
 )
+from sre_agent.oidc import github_oidc_token_provider
 
 _STOP: dict[str | None, Stop] = {
     "end_turn": "end",
@@ -103,11 +106,36 @@ def _messages(conversation: Conversation) -> list[Any]:
 
 
 def make_anthropic_client(
-    model: str, timeout_seconds: float = 60.0, max_retries: int = 2
+    model: str,
+    timeout_seconds: float = 60.0,
+    max_retries: int = 2,
+    oidc_audience: str = "https://api.anthropic.com",
+    *,
+    env: Mapping[str, str] | None = None,
 ) -> AnthropicClient:
-    # No arguments on purpose: in GitHub Actions the SDK authenticates through
-    # Workload Identity Federation from ANTHROPIC_* environment variables, and
-    # this code never reads or logs a key.
+    # This code never reads or logs an API key. In GitHub Actions (id-token: write)
+    # each token exchange gets a fresh GitHub OIDC JWT: one JWT cannot be exchanged
+    # twice and expires within minutes. Elsewhere the SDK default chain applies.
+    env = os.environ if env is None else env
+    if (
+        env.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+        and env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        and env.get("ANTHROPIC_FEDERATION_RULE_ID")
+        and env.get("ANTHROPIC_ORGANIZATION_ID")
+    ):
+        credentials = WorkloadIdentityCredentials(
+            identity_token_provider=github_oidc_token_provider(oidc_audience, env),
+            federation_rule_id=env["ANTHROPIC_FEDERATION_RULE_ID"],
+            organization_id=env["ANTHROPIC_ORGANIZATION_ID"],
+            service_account_id=env.get("ANTHROPIC_SERVICE_ACCOUNT_ID") or None,
+            workspace_id=env.get("ANTHROPIC_WORKSPACE_ID") or None,
+        )
+        return AnthropicClient(
+            model,
+            anthropic.Anthropic(
+                credentials=credentials, timeout=timeout_seconds, max_retries=max_retries
+            ),
+        )
     return AnthropicClient(
         model, anthropic.Anthropic(timeout=timeout_seconds, max_retries=max_retries)
     )

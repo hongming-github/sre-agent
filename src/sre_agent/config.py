@@ -51,6 +51,7 @@ class LLM(_Model):
     max_output_tokens: PositiveInt = 4000  # per call
     timeout_seconds: Annotated[float, Field(gt=0)] = 60.0
     max_retries: Annotated[int, Field(ge=0, le=5)] = 2
+    oidc_audience: str = "https://api.anthropic.com"
     prices: dict[str, ModelPrice]
 
     @model_validator(mode="after")

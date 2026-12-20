@@ -26,6 +26,7 @@ from sre_agent.llm import (
     ToolResult,
     Usage,
     cost_usd,
+    error_category,
 )
 from sre_agent.models import Explanation, LLMRun, SecurityPR
 from sre_agent.tools import TOOL_SPECS, ToolOutput
@@ -189,7 +190,7 @@ def _loop(
                 SYSTEM_PROMPT, conversation, TOOL_SPECS, config.llm.max_output_tokens
             )
         except Exception as exc:  # timeouts, SDK errors: record the class only, never the text
-            raise _FallbackError(f"llm_error: {type(exc).__name__}") from None
+            raise _FallbackError(f"llm_error: {error_category(exc)}") from None
         state.add(response.usage)
         if response.stop not in ("end", "tool_use"):
             raise _FallbackError(f"stop {response.stop}")
