@@ -119,10 +119,8 @@ def _parse_dt(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
 
-def _alert_matches(alert: dict[str, Any], parsed: ParsedTitle, ghsa_in_body: set[str]) -> bool:
+def _alert_matches(alert: dict[str, Any], parsed: ParsedTitle) -> bool:
     if _norm(alert["dependency"]["package"]["name"]) != _norm(parsed.package):
-        return False
-    if ghsa_in_body and alert["security_advisory"]["ghsa_id"].upper() not in ghsa_in_body:
         return False
     if parsed.directory and parsed.directory != "/":
         manifest = alert["dependency"].get("manifest_path") or ""
@@ -182,7 +180,12 @@ def collect_repo(client: GitHubClient, repo: RepoRef) -> RepoCollection:
             skip(pr, "title_unparseable")
             continue
         ghsa_in_body = {m.upper() for m in _GHSA_RE.findall(pr.get("body") or "")}
-        hits = [a for a in alerts if _alert_matches(a, parsed, ghsa_in_body)]
+        hits = [a for a in alerts if _alert_matches(a, parsed)]
+        # GHSA ids in the body narrow the match only when they name one of these alerts:
+        # bodies also carry upstream release notes that cite unrelated advisories.
+        cited = [a for a in hits if a["security_advisory"]["ghsa_id"].upper() in ghsa_in_body]
+        if cited:
+            hits = cited
         if not hits:
             skip(pr, "no_matching_alert")
             continue

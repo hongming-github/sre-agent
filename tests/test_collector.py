@@ -173,11 +173,21 @@ def test_pr_without_ghsa_in_body_matches_on_package_alone() -> None:
     assert by_number(collect_repo(client, REPO))[11].ghsa_ids == ("GHSA-aaaa-aaaa-aaaa",)
 
 
-def test_ghsa_in_body_must_intersect_alerts_of_same_package() -> None:
+def test_unrelated_ghsa_in_body_falls_back_to_package_match() -> None:
+    # Dependabot bodies carry upstream release notes, which can cite advisories that are
+    # not alerts here (seen live on the sandbox axios PR, task 22). Such ids must not
+    # filter out the alerts the PR does fix.
     p1 = load("pulls_page1.json")
-    p1[0]["body"] = "Fixes GHSA-zzzz-zzzz-zzzz"  # not an alert of `next`
+    p1[0]["body"] = "Release notes: see GHSA-zzzz-zzzz-zzzz"  # not an alert of `next`
     client, _ = client_for(pulls1=p1)
-    assert 11 not in by_number(collect_repo(client, REPO))
+    assert by_number(collect_repo(client, REPO))[11].ghsa_ids == ("GHSA-aaaa-aaaa-aaaa",)
+
+
+def test_ghsa_in_body_narrows_when_it_matches_an_alert() -> None:
+    p1 = load("pulls_page1.json")
+    p1[0]["body"] = "Fixes GHSA-aaaa-aaaa-aaaa; upstream notes mention GHSA-zzzz-zzzz-zzzz"
+    client, _ = client_for(pulls1=p1)
+    assert by_number(collect_repo(client, REPO))[11].ghsa_ids == ("GHSA-aaaa-aaaa-aaaa",)
 
 
 def test_group_pr_title_is_skipped_as_unparseable() -> None:
