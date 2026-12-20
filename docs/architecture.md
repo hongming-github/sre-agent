@@ -2,7 +2,7 @@
 
 第一阶段：安全 agent。每周两次（周三上午、周日晚上）找出 Dependabot 开的安全更新 PR，用 LLM 解释"这个漏洞对我的网站有没有影响"，发到 Telegram；主人点按钮批准后合并，Vercel 自动部署，下一次运行报告部署结果。
 
-决策记录见 `docs/adr/`，需求见 `docs/prd.md`，任务进度见 `docs/plan.md`。
+决策记录见 `docs/adr/`，需求见 `docs/prd.md`，任务进度见 `docs/plan.md`，评测流程见 `docs/eval.md`。
 
 ## 1. 总览
 
