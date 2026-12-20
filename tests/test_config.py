@@ -153,7 +153,7 @@ def test_real_config_has_cache_prices_and_search_cap() -> None:
 def test_daily_telegram_and_deploy_defaults(tmp_path: Path) -> None:
     cfg = load_config(write(tmp_path, MINIMAL))
     assert cfg.telegram.token_env == "TELEGRAM_BOT_TOKEN"
-    assert cfg.deploy.lookback_hours == 48
+    assert cfg.deploy.lookback_hours == 120
     assert cfg.deploy.production_environment == "Production"
     assert cfg.daily.github_retry_attempts == 3
     assert cfg.daily.github_retry_base_seconds > 0

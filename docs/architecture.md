@@ -1,6 +1,6 @@
 # 架构
 
-第一阶段：安全 agent。每天找出 Dependabot 开的安全更新 PR，用 LLM 解释"这个漏洞对我的网站有没有影响"，发到 Telegram；主人点按钮批准后合并，Vercel 自动部署，第二天报告部署结果。
+第一阶段：安全 agent。每周两次（周三上午、周日晚上）找出 Dependabot 开的安全更新 PR，用 LLM 解释"这个漏洞对我的网站有没有影响"，发到 Telegram；主人点按钮批准后合并，Vercel 自动部署，下一次运行报告部署结果。
 
 决策记录见 `docs/adr/`，需求见 `docs/prd.md`，任务进度见 `docs/plan.md`。
 
@@ -15,7 +15,7 @@ flowchart LR
         dependabot["Dependabot<br/>漏洞提醒 + 安全更新 PR"]
         siteci["网站 CI<br/>build（PR 触发）<br/>smoke（预览部署完成后触发）"]
         subgraph AGENTREPO["sre-agent 仓库（公开）"]
-            daily["daily 工作流<br/>每天 10:07 新加坡时间"]
+            daily["daily 工作流<br/>周三 10:07、周日 20:07 新加坡时间"]
         end
     end
 
@@ -48,12 +48,12 @@ flowchart LR
 
 两条主线：
 
-- **每天一次（GitHub Actions）**：收集 → 解释 → 发消息 → 报告昨天合并的部署结果。
+- **每周两次（GitHub Actions）**：收集 → 解释 → 发消息 → 报告上次运行以来合并的部署结果。
 - **随时（Vercel）**：主人点按钮 → 层层核对 → 合并或关闭 → 回复。
 
 LLM 只负责解释，不能合并任何东西。合并由 webhook 里的确定性代码做，前提是主人点了批准且所有检查通过（ADR 0003）。
 
-## 2. 每天的运行（daily）
+## 2. 定时运行（daily.py，周三 10:07、周日 20:07）
 
 ```mermaid
 sequenceDiagram
@@ -70,7 +70,7 @@ sequenceDiagram
         A->>S: upsert security_prs
         A->>G: ci：build / smoke 结果
         alt CI 还在跑
-            A-->>A: 今天跳过
+            A-->>A: 这次跳过，下次再看
         else should_notify（第一次 / 新提交 / CI 状态变了）
             A->>L: 解释：读代码判断是否受影响
             A-->>A: explain_checks：引用的文件、行号、版本必须真实
@@ -78,10 +78,10 @@ sequenceDiagram
             A->>S: 发送成功后才记 notifications、llm_runs
         end
     end
-    A->>G: deploy_report：48 小时内合并的 PR，查 Production 部署
+    A->>G: deploy_report：120 小时内合并的 PR，查 Production 部署
     A->>T: 合并后的部署情况
     A->>S: 记 deployments（同一结果不重复报）
-    opt 周日且今天什么都没发
+    opt 周日晚上那次且这次什么都没发
         A->>T: 心跳
     end
 ```
@@ -190,7 +190,7 @@ erDiagram
 ```mermaid
 flowchart TB
     subgraph ENTRY["入口"]
-        dailypy["daily.py<br/>每天的运行"]
+        dailypy["daily.py<br/>定时运行"]
         apipy["api/telegram.py<br/>Vercel 函数"]
         webhookpy["webhook.py<br/>webhook 核心"]
     end
@@ -281,4 +281,4 @@ flowchart LR
     s5 --> s6["按钮正常工作"]
 ```
 
-GitHub secret 里的 `TELEGRAM_CHAT_ID` 一直是对的。每天的消息能发进你的私聊，就说明它是你的账号 ID。出错的只有 Vercel 那份。排查时看 Vercel 日志里的 `webhook: denied wrong_chat`。
+GitHub secret 里的 `TELEGRAM_CHAT_ID` 一直是对的。定时运行的消息能发进你的私聊，就说明它是你的账号 ID。出错的只有 Vercel 那份。排查时看 Vercel 日志里的 `webhook: denied wrong_chat`。

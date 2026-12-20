@@ -286,7 +286,7 @@ def _run_with_store(
 
 
 def run_daily(deps: DailyDeps, config: Config, today: date) -> DailyReport:
-    """Run once. `today` is the Asia/Singapore date (the cron runs at 02:00 UTC, same day)."""
+    """Run once. `today` is the Asia/Singapore date (the crons run before 16:00 UTC, so it is the same day)."""
     tally = _Tally(config)
     store: DailyStore | None = None
     try:

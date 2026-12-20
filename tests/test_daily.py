@@ -845,8 +845,31 @@ def test_daily_workflow_cron_matches_config() -> None:
     workflow = yaml.safe_load((ROOT / ".github/workflows/daily.yml").read_text())
     # PyYAML reads the bare key `on` as True.
     triggers = workflow.get("on", workflow.get(True))
-    assert triggers["schedule"] == [{"cron": CONFIG.schedule.cron}]
+    assert triggers["schedule"] == [{"cron": c} for c in CONFIG.schedule.crons]
     assert "workflow_dispatch" in triggers
     assert workflow["concurrency"] == {"group": "daily", "cancel-in-progress": False}
     assert workflow["permissions"] == {"contents": "read", "id-token": "write"}
     assert workflow["jobs"]["daily"]["timeout-minutes"] == 15
+
+
+def test_schedule_runs_wed_morning_and_sun_evening_with_sunday_heartbeat() -> None:
+    # Owner's choice 2026-12-20: Wednesday 10:07 and Sunday 20:07 Singapore time.
+    assert CONFIG.schedule.crons == ("7 2 * * 3", "7 12 * * 0")
+    assert CONFIG.schedule.heartbeat_weekday == "SUN"
+
+
+def test_each_cron_falls_on_the_same_singapore_day_and_one_is_the_heartbeat_day() -> None:
+    # main() derives the date in Asia/Singapore (UTC+8); a run at 16:00 UTC or later
+    # would land on the next Singapore day and miss the heartbeat weekday.
+    cron_days = {"0": "SUN", "1": "MON", "2": "TUE", "3": "WED", "4": "THU", "5": "FRI", "6": "SAT"}
+    days: set[str] = set()
+    for cron in CONFIG.schedule.crons:
+        _minute, hour, _dom, _month, dow = cron.split()
+        assert int(hour) + 8 < 24
+        days.update(cron_days[d] for d in dow.split(","))
+    assert CONFIG.schedule.heartbeat_weekday in days
+
+
+def test_deploy_lookback_covers_the_longest_gap_between_runs() -> None:
+    # Runs are Wed and Sun: the longest gap is Wed 10:07 to Sun 20:07, about 106 hours.
+    assert CONFIG.deploy.lookback_hours >= 106

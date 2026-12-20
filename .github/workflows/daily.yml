@@ -1,12 +1,14 @@
 name: daily
 
-# Daily run (plan tasks 15 to 17): Dependabot security PRs, one Telegram message
-# per changed PR, deploy report, weekly heartbeat. The cron literal must equal
-# schedule.cron in config.yaml (tests/test_daily.py checks it): 02:00 UTC is
-# 10:07 Asia/Singapore, the same calendar day (off the hour: GitHub delays top-of-hour schedules).
+# Scheduled run (plan tasks 15 to 17): Dependabot security PRs, one Telegram message
+# per changed PR, deploy report, weekly heartbeat. The cron literals must equal
+# schedule.crons in config.yaml (tests/test_daily.py checks it): Wednesday 10:07 and
+# Sunday 20:07 Asia/Singapore, the same calendar day as UTC (off the hour: GitHub
+# delays top-of-hour schedules).
 on:
   schedule:
-    - cron: "7 2 * * *"
+    - cron: "7 2 * * 3"
+    - cron: "7 12 * * 0"
   workflow_dispatch:
 
 permissions:

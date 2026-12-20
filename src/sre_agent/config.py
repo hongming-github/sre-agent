@@ -24,7 +24,8 @@ class RepoRef(_Model):
 
 
 class Schedule(_Model):
-    cron: str = "7 2 * * *"  # 10:07 Asia/Singapore
+    # Wednesday 10:07 and Sunday 20:07 Asia/Singapore (UTC+8, same calendar day).
+    crons: tuple[str, ...] = ("7 2 * * 3", "7 12 * * 0")
     heartbeat_weekday: Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] = "MON"
 
 
@@ -107,7 +108,7 @@ class Ci(_Model):
 
 class Deploy(_Model):
     # 48h, not 24h: a late or skipped daily run still covers yesterday's merges.
-    lookback_hours: PositiveInt = 48
+    lookback_hours: PositiveInt = 120
     # Vercel's name for the production environment in GitHub deployments.
     production_environment: str = "Production"
 
