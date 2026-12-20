@@ -108,14 +108,21 @@ def _fits(text: str) -> bool:
 
 
 def format_security_pr(
-    pr: SecurityPR, repo_index: int, ci: CiStatus, result: ExplainResult | None
+    pr: SecurityPR,
+    repo_index: int,
+    ci: CiStatus,
+    result: ExplainResult | None,
+    mergeable: bool | None = None,
 ) -> TelegramMessage:
+    """`mergeable` is GitHub's value: False (conflicts) removes the buttons; None = unknown."""
+    conflict = mergeable is False
     text = ""
     for detail in _LEVELS:
-        text = _render(pr, ci, result, detail)
+        text = _render(pr, ci, result, detail, conflict)
         if _fits(text):
             break
-    return TelegramMessage(text=text, reply_markup=_buttons(pr, repo_index, ci))
+    buttons = None if conflict else _buttons(pr, repo_index, ci)
+    return TelegramMessage(text=text, reply_markup=buttons)
 
 
 def _buttons(pr: SecurityPR, repo_index: int, ci: CiStatus) -> dict[str, Any] | None:
@@ -137,8 +144,13 @@ def _buttons(pr: SecurityPR, repo_index: int, ci: CiStatus) -> dict[str, Any] | 
     }
 
 
-def _render(pr: SecurityPR, ci: CiStatus, result: ExplainResult | None, d: _Detail) -> str:
-    blocks = [_title(pr), _facts(pr, d), _checks(ci)]
+def _render(
+    pr: SecurityPR, ci: CiStatus, result: ExplainResult | None, d: _Detail, conflict: bool
+) -> str:
+    checks = _checks(ci)
+    if conflict:
+        checks += "\n合并：有冲突，等 Dependabot 自动更新后会收到新通知"
+    blocks = [_title(pr), _facts(pr, d), checks]
     explanation = result.explanation if result and not result.fallback else None
     if explanation is not None:
         blocks.append(_explanation(pr, explanation, d))

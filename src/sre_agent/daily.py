@@ -176,6 +176,17 @@ def _explain(
         return None
 
 
+def _mergeable(deps: DailyDeps, retry: Retry, pr: SecurityPR) -> bool | None:
+    """GitHub's `mergeable` for the PR; None (unknown) if it is not computed or the call fails."""
+    try:
+        body = retry(lambda: deps.github.get_json(f"/repos/{pr.repo}/pulls/{pr.pr_number}"))
+    except GitHubError as exc:  # a missing conflict hint must not stop the message
+        log.warning("mergeable lookup failed: status %d", exc.status)
+        return None
+    value = body.get("mergeable") if isinstance(body, dict) else None
+    return value if isinstance(value, bool) else None
+
+
 def _process_pr(
     deps: DailyDeps,
     config: Config,
@@ -194,6 +205,7 @@ def _process_pr(
     if not should_notify(store.last_notification(pr_id), pr.head_sha, ci.state).send:
         tally.bump(index, skipped_unchanged=1)
         return
+    mergeable = _mergeable(deps, retry, pr)
     result = _explain(deps, config, store, repo, pr, pr_id)
     if result is not None:
         tally.cost += result.run.cost_usd
@@ -204,7 +216,7 @@ def _process_pr(
         "ci_failed" if ci.state == "red" else ("fallback" if fallback else "approval_request")
     )
     try:
-        message_id = _send(deps, tally, format_security_pr(pr, index, ci, result))
+        message_id = _send(deps, tally, format_security_pr(pr, index, ci, result, mergeable))
     except TelegramError:
         raise _TelegramFailedError from None
     # Recorded only after a successful send: a failed send is retried next run.

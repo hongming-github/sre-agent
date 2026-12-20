@@ -31,6 +31,11 @@ log = logging.getLogger(__name__)
 # GitHub says "not mergeable" / "head changed" / "validation failed": a refusal,
 # not an outage.
 _REFUSAL_STATUSES = frozenset({405, 409, 422})
+_REFUSED_TEXT = {
+    405: "GitHub 不允许合并（通常是有冲突或检查没过），什么都没改",
+    409: "PR 在你点击时有了新提交，什么都没改",
+    422: "GitHub 拒绝了这次合并，什么都没改",
+}
 _REJECT_COMMENT = "Rejected via sre-agent. Closing so Dependabot does not reopen this version."
 _TOAST_LIMIT = 200  # Telegram answerCallbackQuery text limit
 
@@ -85,6 +90,7 @@ def snapshot_from_pr(repo: RepoRef, body: Mapping[str, Any]) -> PRSnapshot:
             merged=body["merged"],
             author_login=body["user"]["login"],
             head_sha=body["head"]["sha"],
+            mergeable=body.get("mergeable"),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("malformed pull request body") from exc
@@ -100,6 +106,7 @@ _DENY_REPLIES: dict[DenyReason, str] = {
     "pr_not_open": "这个 PR 已经关闭或合并了，什么都没改。",
     "author_not_dependabot": "这个 PR 不是 Dependabot 提的，什么都没改。",
     "sha_mismatch": "PR 在消息发出后有了新提交，请等新的通知再操作，什么都没改。",
+    "not_mergeable": "PR 和主分支有冲突，等 Dependabot 更新后会收到新通知。什么都没改",
     "checks_not_green": "检查还没全部通过，不能合并，什么都没改。",
 }
 
@@ -173,8 +180,11 @@ def _approve(
         result: MergeResult = "refused" if exc.status in _REFUSAL_STATUSES else "failed"
         reason = f"github {exc.status}"
         _bookkeep(lambda: store.finish_approval(record.id, result, refusal_reason=reason))
-        label = "合并被拒绝" if result == "refused" else "合并失败"
-        return Outcome(kind=result, message=f"{label}：GitHub {_status(exc.status)}，什么都没改")
+        if result == "refused":
+            message = _REFUSED_TEXT.get(exc.status, "GitHub 拒绝了这次合并，什么都没改")
+        else:
+            message = f"合并失败：GitHub {_status(exc.status)}，什么都没改"
+        return Outcome(kind=result, message=message)
 
     raw = body.get("sha") if isinstance(body, dict) else None
     merge_sha = raw if isinstance(raw, str) and raw else None

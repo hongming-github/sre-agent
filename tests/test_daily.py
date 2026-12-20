@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001  (expected texts are Chinese; full-width punctuation is intended)
 import io
 import json
 from collections.abc import Callable, Sequence
@@ -77,6 +78,9 @@ class World:
         self.deployments: dict[str, list[dict[str, Any]]] = {}
         self.statuses: dict[tuple[str, int], list[dict[str, Any]]] = {}
         self.pulls_status: dict[str, list[int]] = {}  # scripted failure statuses per repo
+        self.mergeable: dict[tuple[str, int], bool | None] = {}  # default True
+        self.detail_status: dict[tuple[str, int], list[int]] = {}  # scripted detail failures
+        self.detail_requests = 0
         self.requests = 0
 
     def add_pr(
@@ -171,7 +175,19 @@ class World:
                 sha = req.url.params["sha"]
                 return json_ok([d for d in self.deployments.get(s, []) if d["sha"] == sha])
 
+            def detail(req: httpx.Request, s: str = s) -> httpx.Response:
+                self.detail_requests += 1
+                number = int(req.url.path.rsplit("/", 1)[1])
+                script = self.detail_status.get((s, number), [])
+                if script:
+                    return httpx.Response(script.pop(0))
+                return json_ok(
+                    {"number": number, "mergeable": self.mergeable.get((s, number), True)}
+                )
+
             routes[f"/repos/{s}/pulls"] = pulls
+            for number in {p["number"] for p in self.pulls.get(s, [])}:
+                routes[f"/repos/{s}/pulls/{number}"] = detail
             routes[f"/repos/{s}/dependabot/alerts"] = alerts
             routes[f"/repos/{s}/actions/runs"] = runs
             routes[f"/repos/{s}/deployments"] = deployments
@@ -383,6 +399,70 @@ def test_normal_day_one_green_pr_one_message_with_buttons() -> None:
     repo = report.repos[1]
     assert (repo.open_prs, repo.matched, repo.skipped, repo.notified) == (1, 1, 0, 1)
     assert env.store.closed
+
+
+def test_conflicting_pr_is_messaged_without_buttons_and_with_a_reason() -> None:
+    env = Env()
+    env.world.add_pr(1)
+    env.world.mergeable[(slug(1), 11)] = False
+    report = env.run()
+    _, payload = env.tg.sent[0]
+    assert "reply_markup" not in payload
+    assert "合并：有冲突" in payload["text"]
+    assert report.ok and report.repos[1].notified == 1
+    assert env.store.notifications[0].kind == "approval_request"
+
+
+def test_mergeable_not_computed_yet_still_has_buttons() -> None:
+    env = Env()
+    env.world.add_pr(1)
+    env.world.mergeable[(slug(1), 11)] = None
+    env.run()
+    assert "reply_markup" in env.tg.sent[0][1] and "冲突" not in env.tg.sent[0][1]["text"]
+
+
+def test_one_detail_fetch_per_messaged_pr_only() -> None:
+    env = Env()
+    env.world.add_pr(1)
+    env.run()
+    assert env.world.detail_requests == 1
+    env.run()  # unchanged: no message, no extra call
+    assert env.world.detail_requests == 1 and len(env.tg.sent) == 1
+
+
+def test_pending_pr_does_not_fetch_detail() -> None:
+    env = Env()
+    env.world.add_pr(1, ci="pending")
+    env.run()
+    assert env.world.detail_requests == 0
+
+
+def test_detail_fetch_failure_is_treated_as_unknown_and_run_still_ok() -> None:
+    env = Env()
+    env.world.add_pr(1)
+    env.world.detail_status[(slug(1), 11)] = [404]
+    report = env.run()
+    assert report.ok and report.failures == ()
+    assert "reply_markup" in env.tg.sent[0][1]
+
+
+def test_detail_fetch_transient_error_is_retried() -> None:
+    env = Env()
+    env.world.add_pr(1)
+    env.world.detail_status[(slug(1), 11)] = [502]
+    env.world.mergeable[(slug(1), 11)] = False
+    env.run()
+    assert "reply_markup" not in env.tg.sent[0][1]
+    assert env.sleeps == [CONFIG.daily.github_retry_base_seconds]
+
+
+def test_pr_that_turns_conflicting_later_without_new_sha_is_not_resent() -> None:
+    env = Env()
+    env.world.add_pr(1)
+    env.run()
+    env.world.mergeable[(slug(1), 11)] = False
+    env.run()
+    assert len(env.tg.sent) == 1
 
 
 def test_quiet_day_sends_nothing() -> None:

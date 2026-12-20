@@ -189,6 +189,21 @@ def test_no_result_is_fallback() -> None:
     assert_valid(msg)
 
 
+def test_conflict_has_no_buttons_and_a_plain_line() -> None:
+    msg = format_security_pr(_pr(), 1, _ci(), _result(), mergeable=False)
+    assert_snapshot("conflict", msg)
+    assert msg.reply_markup is None
+    assert "合并：有冲突，等 Dependabot 自动更新后会收到新通知" in msg.text
+    assert_valid(msg)
+
+
+@pytest.mark.parametrize("mergeable", [True, None])
+def test_mergeable_or_unknown_is_unchanged(mergeable: bool | None) -> None:
+    msg = format_security_pr(_pr(), 1, _ci(), _result(), mergeable=mergeable)
+    assert msg == format_security_pr(_pr(), 1, _ci(), _result())
+    assert msg.reply_markup is not None and "冲突" not in msg.text
+
+
 def test_pending_has_no_buttons() -> None:
     ci = _ci(state="pending", smoke=None, preview_url=None)
     msg = format_security_pr(_pr(), 1, ci, _result())

@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001  (expected texts are Chinese; full-width punctuation is intended)
 """Approval actions: fakes for the store and Telegram, GitHub over MockTransport."""
 
 import json
@@ -215,6 +216,7 @@ def test_snapshot_from_a_real_pull_body_passes_the_guard() -> None:
         merged=False,
         author_login="dependabot[bot]",
         head_sha=SHA,
+        mergeable=True,
     )
     cb = allowed().callback
     ci = CiStatus(head_sha=SHA, state="green")
@@ -225,6 +227,25 @@ def test_snapshot_repo_comes_from_config_not_the_body() -> None:
     body = load("pull_detail.json")
     body["head"]["repo"]["full_name"] = "fork/elsewhere"
     assert snapshot_from_pr(REPO, body).repo == "o/a"
+
+
+@pytest.mark.parametrize(("raw", "expected"), [(True, True), (False, False), (None, None)])
+def test_snapshot_records_mergeable_as_given(raw: bool | None, expected: bool | None) -> None:
+    body = load("pull_detail.json")
+    body["mergeable"] = raw
+    assert snapshot_from_pr(REPO, body).mergeable is expected
+
+
+def test_snapshot_without_mergeable_field_is_none() -> None:
+    body = load("pull_detail.json")
+    del body["mergeable"]
+    assert snapshot_from_pr(REPO, body).mergeable is None
+
+
+def test_not_mergeable_reply_is_plain_and_fits_a_toast() -> None:
+    text = deny_reply(Denied(reason="not_mergeable"))
+    assert text == "PR 和主分支有冲突，等 Dependabot 更新后会收到新通知。什么都没改"
+    assert len(text) <= 200
 
 
 @pytest.mark.parametrize("breaker", ["number", "state", "merged", "user", "head"])
@@ -279,11 +300,19 @@ def test_merge_is_not_attempted_before_the_approval_row_exists() -> None:
     assert order == ["create", "merge"]
 
 
+REFUSED_TEXT = {
+    405: "GitHub 不允许合并（通常是有冲突或检查没过），什么都没改",
+    409: "PR 在你点击时有了新提交，什么都没改",
+    422: "GitHub 拒绝了这次合并，什么都没改",
+}
+
+
 @pytest.mark.parametrize("status", [405, 409, 422])
 def test_merge_refused_by_github_is_refused(status: int) -> None:
     out, store, tg, seen = run(routes={f"{PULL}/merge": fail(status)})
     assert out.kind == "refused"
-    assert f"GitHub {status}" in out.message and "什么都没改" in out.message
+    assert "什么都没改" in out.message and str(status) not in out.message
+    assert out.message == REFUSED_TEXT[status]
     assert store.call("finish")[1:] == (11, "refused", None, f"github {status}")
     assert "mark" not in store.names()
     assert seen == [f"{PULL}/merge"]
@@ -500,6 +529,7 @@ ALL_REASONS: tuple[DenyReason, ...] = (
     "pr_not_open",
     "author_not_dependabot",
     "sha_mismatch",
+    "not_mergeable",
     "checks_not_green",
 )
 

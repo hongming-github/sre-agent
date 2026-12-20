@@ -26,6 +26,7 @@ DenyReason = Literal[
     "pr_not_open",
     "author_not_dependabot",
     "sha_mismatch",
+    "not_mergeable",
     "checks_not_green",
 ]
 
@@ -53,6 +54,8 @@ class PRSnapshot(_Model):
     merged: bool
     author_login: str
     head_sha: str
+    # GitHub's `mergeable`: False = conflicts, None = not computed yet (it is lazy).
+    mergeable: bool | None = None
 
 
 class Allowed(_Model):
@@ -133,6 +136,10 @@ def check_pr(callback: Callback, pr: PRSnapshot, ci: CiStatus) -> Allowed | Deni
         return Denied(reason="author_not_dependabot", detail=f"author {pr.author_login}")
     if pr.head_sha != callback.sha:
         return Denied(reason="sha_mismatch", detail="a new commit was pushed after the message")
+    # Only a definite False denies: None means GitHub has not computed it yet, and
+    # the merge call itself is still safe (it refuses on its own).
+    if callback.action == "a" and pr.mergeable is False:
+        return Denied(reason="not_mergeable", detail="pull request has conflicts")
     # Rejecting is harmless, so only approve needs green checks on this exact sha.
     if callback.action == "a" and (ci.head_sha != callback.sha or ci.state != "green"):
         return Denied(reason="checks_not_green", detail=f"ci {ci.state} on {ci.head_sha[:7]}")

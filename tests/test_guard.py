@@ -216,3 +216,31 @@ def test_reject_allowed_whatever_ci(state: CiState) -> None:
 def test_reject_still_refused_on_other_rules() -> None:
     result = check_pr(callback("r"), snapshot(author_login="mallory"), ci())
     assert isinstance(result, Denied) and result.reason == "author_not_dependabot"
+
+
+# -- mergeability -------------------------------------------------------------------
+
+
+def test_approve_denied_when_pr_has_conflicts() -> None:
+    result = check_pr(callback("a"), snapshot(mergeable=False), ci())
+    assert isinstance(result, Denied) and result.reason == "not_mergeable"
+
+
+@pytest.mark.parametrize("mergeable", [True, None])
+def test_approve_allowed_when_mergeable_or_not_computed_yet(mergeable: bool | None) -> None:
+    cb = callback("a")
+    assert check_pr(cb, snapshot(mergeable=mergeable), ci()) == Allowed(callback=cb)
+
+
+def test_reject_allowed_on_conflicting_pr() -> None:
+    cb = callback("r")
+    assert check_pr(cb, snapshot(mergeable=False), ci()) == Allowed(callback=cb)
+
+
+def test_not_mergeable_comes_after_sha_mismatch_and_before_checks_not_green() -> None:
+    stale = check_pr(
+        callback("a"), snapshot(mergeable=False, head_sha=OTHER_SHA), ci(sha=OTHER_SHA)
+    )
+    assert isinstance(stale, Denied) and stale.reason == "sha_mismatch"
+    red = check_pr(callback("a"), snapshot(mergeable=False), ci(state="red"))
+    assert isinstance(red, Denied) and red.reason == "not_mergeable"
