@@ -375,8 +375,8 @@ class Env:
             sleep=self.sleeps.append,
         )
 
-    def run(self, today: date = OTHER_DAY) -> DailyReport:
-        return run_daily(self.deps(), CONFIG, today)
+    def run(self, today: date = OTHER_DAY, schedule: str | None = None) -> DailyReport:
+        return run_daily(self.deps(), CONFIG, today, schedule)
 
 
 PER_PR_COST = Decimal("0.00015")  # 1000 in * 0.10 + 100 out * 0.50 per million
@@ -878,3 +878,61 @@ def test_each_cron_falls_on_the_same_singapore_day_and_one_is_the_heartbeat_day(
 def test_deploy_lookback_covers_the_longest_gap_between_runs() -> None:
     # Runs are Wed and Sun: the longest gap is Wed 10:07 to Sun 20:07, about 106 hours.
     assert CONFIG.deploy.lookback_hours >= 106
+
+
+# A scheduled run can start hours late (2026-12-20: the Sunday 20:07 cron started
+# 01:05 Monday). The cron that fired, not the start date, decides the heartbeat.
+_CRON_DOW = {
+    "0": "SUN",
+    "1": "MON",
+    "2": "TUE",
+    "3": "WED",
+    "4": "THU",
+    "5": "FRI",
+    "6": "SAT",
+    "7": "SUN",
+}
+HEARTBEAT_CRON = next(
+    c
+    for c in CONFIG.schedule.crons
+    if _CRON_DOW.get(c.split()[4]) == CONFIG.schedule.heartbeat_weekday
+)
+OTHER_CRON = next(c for c in CONFIG.schedule.crons if c != HEARTBEAT_CRON)
+
+
+def test_heartbeat_cron_delayed_to_the_next_day_still_sends_heartbeat() -> None:
+    env = Env()
+    report = env.run(OTHER_DAY, HEARTBEAT_CRON)
+    assert env.tg.texts == [format_heartbeat(0)]
+    assert report.heartbeat_sent
+
+
+def test_other_cron_sends_no_heartbeat_even_on_the_heartbeat_day() -> None:
+    env = Env()
+    report = env.run(HEARTBEAT_DAY, OTHER_CRON)
+    assert env.tg.sent == [] and not report.heartbeat_sent
+
+
+@pytest.mark.parametrize("schedule", [None, "", "7 12 * * 1-5", "not a cron"])
+def test_manual_or_unreadable_schedule_falls_back_to_the_start_day(schedule: str | None) -> None:
+    on_day = Env()
+    assert on_day.run(HEARTBEAT_DAY, schedule).heartbeat_sent
+    off_day = Env()
+    assert not off_day.run(OTHER_DAY, schedule).heartbeat_sent
+
+
+def test_main_passes_the_triggering_cron_from_sre_schedule(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    env = Env()
+    code = main(
+        [],
+        env_vars={"SRE_SCHEDULE": HEARTBEAT_CRON},
+        build_deps=lambda *_: env.deps(),
+        today=lambda: OTHER_DAY,
+    )
+    assert code == 0 and env.tg.texts == [format_heartbeat(0)]
+
+
+def test_daily_workflow_passes_the_triggering_cron() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "daily.yml").read_text()
+    assert "SRE_SCHEDULE: ${{ github.event.schedule }}" in workflow

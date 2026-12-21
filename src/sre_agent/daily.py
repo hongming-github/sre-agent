@@ -63,6 +63,30 @@ log = logging.getLogger(__name__)
 
 SINGAPORE = ZoneInfo("Asia/Singapore")
 _WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+# Cron day-of-week field: 0 and 7 are Sunday.
+_CRON_DOW = {
+    "0": "SUN",
+    "1": "MON",
+    "2": "TUE",
+    "3": "WED",
+    "4": "THU",
+    "5": "FRI",
+    "6": "SAT",
+    "7": "SUN",
+}
+
+
+def _is_heartbeat_run(config: Config, today: date, schedule: str | None) -> bool:
+    """The cron that fired decides, so a run GitHub starts hours late keeps its day.
+
+    Without a readable single-day cron (manual dispatch, or a range such as 1-5)
+    the Singapore date the run started on decides.
+    """
+    fields = (schedule or "").split()
+    weekday = _CRON_DOW.get(fields[4]) if len(fields) == 5 else None
+    if weekday is None:
+        weekday = _WEEKDAYS[today.weekday()]
+    return weekday == config.schedule.heartbeat_weekday
 
 
 class DailyStore(NotificationSink, DeployStore, LLMRunRecorder, Protocol):
@@ -267,15 +291,19 @@ def _deploy_report(
 
 
 def _run_with_store(
-    deps: DailyDeps, config: Config, today: date, store: DailyStore, tally: _Tally
+    deps: DailyDeps,
+    config: Config,
+    today: date,
+    schedule: str | None,
+    store: DailyStore,
+    tally: _Tally,
 ) -> None:
     retry = make_retry(
         config.daily.github_retry_attempts, config.daily.github_retry_base_seconds, deps.sleep
     )
     _process_repos(deps, config, store, retry, tally)
     _deploy_report(deps, config, store, retry, tally)
-    is_heartbeat_day = _WEEKDAYS[today.weekday()] == config.schedule.heartbeat_weekday
-    if is_heartbeat_day and tally.sent == 0 and not tally.failures:
+    if _is_heartbeat_run(config, today, schedule) and tally.sent == 0 and not tally.failures:
         open_prs = sum(r.matched for r in tally.repos)
         try:
             message_id = _send(deps, tally, TelegramMessage(text=format_heartbeat(open_prs)))
@@ -285,13 +313,16 @@ def _run_with_store(
         tally.heartbeat = True
 
 
-def run_daily(deps: DailyDeps, config: Config, today: date) -> DailyReport:
-    """Run once. `today` is the Asia/Singapore date (the crons run before 16:00 UTC, so it is the same day)."""
+def run_daily(
+    deps: DailyDeps, config: Config, today: date, schedule: str | None = None
+) -> DailyReport:
+    """Run once. `today` is the Asia/Singapore date the run started on; `schedule` is
+    the cron that fired it (`github.event.schedule`), None or empty for a manual run."""
     tally = _Tally(config)
     store: DailyStore | None = None
     try:
         store = deps.connect_store()
-        _run_with_store(deps, config, today, store, tally)
+        _run_with_store(deps, config, today, schedule, store, tally)
     except StoreError:
         tally.fail("database")
     except _TelegramFailedError:
@@ -401,7 +432,7 @@ def main(
     except MissingEnvError as exc:
         print(f"set {exc} in the environment", file=sys.stderr)
         return 2
-    report = run_daily(deps, config, today())
+    report = run_daily(deps, config, today(), env.get("SRE_SCHEDULE"))
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with Path(summary_path).open("a", encoding="utf-8") as handle:

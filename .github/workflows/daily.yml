@@ -37,6 +37,9 @@ jobs:
         run: uv run python -m sre_agent.daily
         env:
           SRE_GITHUB_TOKEN: ${{ secrets.SRE_GITHUB_TOKEN }}
+          # The cron that fired (empty on manual runs): a run GitHub starts late
+          # still counts as that cron's day for the heartbeat.
+          SRE_SCHEDULE: ${{ github.event.schedule }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SRE_DATABASE_URL: ${{ secrets.SRE_DATABASE_URL }}
