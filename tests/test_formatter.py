@@ -386,6 +386,28 @@ def test_daily_failed_and_heartbeat() -> None:
     assert "!" not in format_heartbeat(0) + format_daily_failed("x")
 
 
+def test_daily_failed_names_each_repo_with_status_and_hint() -> None:
+    text = format_daily_failed("github", [("o/site-a", 404), ("o/<b>", 0)], 2)
+    lines = text.split("\n")
+    assert lines[1] == "- o/site-a：HTTP 404，PAT 看不到这个仓库，检查 Repository access"
+    assert lines[2] == "- o/&lt;b&gt;：没有响应，网络超时或连接失败"
+    assert lines[3] == "其他 2 个仓库已检查完。"
+
+
+@pytest.mark.parametrize(
+    ("status", "hint"),
+    [(401, "失效或过期"), (403, "权限不够或被限流"), (429, "限流"), (503, "GitHub 服务器出错")],
+)
+def test_daily_failed_hint_by_status(status: int, hint: str) -> None:
+    text = format_daily_failed("github", [("o/a", status)], 0)
+    assert f"HTTP {status}" in text and hint in text
+    assert "其他" not in text
+
+
+def test_daily_failed_unknown_status_has_no_hint() -> None:
+    assert "- o/a：HTTP 418\n" in format_daily_failed("github", [("o/a", 418)], 1)
+
+
 @pytest.mark.parametrize("severity", ["low", "medium", "high", "critical"])
 def test_severity_marker_in_title_line(severity: str) -> None:
     pr = _pr(advisories=(_advisory(severity=severity),))

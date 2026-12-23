@@ -621,7 +621,8 @@ def test_github_failure_after_retries_sends_daily_failed_and_no_notifications() 
     env.world.pulls_status[slug(2)] = [502] * 10
     report = env.run(HEARTBEAT_DAY)
     assert not report.ok and "github" in report.failures
-    assert env.tg.texts == [format_daily_failed("github")]
+    failed = [(slug(i), 502) for i in range(3)]
+    assert env.tg.texts == [format_daily_failed("github", failed, len(CONFIG.repos) - 3)]
     assert env.store.notifications == []  # no heartbeat either
     base = CONFIG.daily.github_retry_base_seconds
     assert env.sleeps[:2] == [base, base * 2]
@@ -638,7 +639,33 @@ def test_one_repo_failing_does_not_hide_the_others() -> None:
     kinds = [n.kind for n in env.store.notifications]
     assert kinds == ["approval_request"]
     assert len(env.tg.sent) == 2  # the one PR message, then one daily-failed message
-    assert env.tg.texts[-1] == format_daily_failed("github")
+    assert env.tg.texts[-1] == format_daily_failed(
+        "github", [(slug(0), 502)], len(CONFIG.repos) - 1
+    )
+
+
+def test_two_prs_failing_alike_name_the_repo_once() -> None:
+    env = Env()
+    env.world.add_pr(0, number=11)
+    env.world.add_pr(0, number=12)
+    deps = env.deps()
+    client, _ = fake_client(
+        {**env.world.routes(), f"/repos/{slug(0)}/actions/runs": lambda _: httpx.Response(403)}
+    )
+    report = run_daily(DailyDeps(**{**deps.__dict__, "github": client}), CONFIG, OTHER_DAY)
+    assert report.failures == ("github",)
+    assert env.tg.texts == [format_daily_failed("github", [(slug(0), 403)], len(CONFIG.repos) - 1)]
+
+
+def test_failure_details_go_to_telegram_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    env = Env()
+    env.world.pulls_status[slug(0)] = [404]
+    with caplog.at_level("INFO"):
+        code, output, summary = _main(env, tmp_path, monkeypatch)
+    assert code == 1 and "404" in env.tg.texts[0]
+    assert "404" not in output + summary.read_text() + caplog.text
 
 
 def test_database_unreachable_sends_only_daily_failed() -> None:
@@ -758,7 +785,7 @@ def test_deploy_github_failure_is_unrecoverable() -> None:
     )
     report = run_daily(DailyDeps(**{**deps.__dict__, "github": client}), CONFIG, OTHER_DAY)
     assert report.failures == ("deploy_report",)
-    assert env.tg.texts == [format_daily_failed("deploy_report")]
+    assert env.tg.texts == [format_daily_failed("deploy_report", [("部署报告", 502)])]
 
 
 # ---- privacy of the report and the job summary --------------------------------

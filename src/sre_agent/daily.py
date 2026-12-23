@@ -21,7 +21,8 @@ finishes what it can, then sends exactly one `format_daily_failed` message
 
 Privacy: this repo's Actions logs are public, so `DailyReport`, the job summary,
 logs and stdout carry counts, cost and stage names only. Never repo code,
-summaries, paths, PR titles, advisory text or error messages.
+summaries, paths, PR titles, advisory text or error messages. Which repo failed
+with which HTTP status goes to the private Telegram message only.
 """
 
 import logging
@@ -160,6 +161,9 @@ class _Tally:
         self.heartbeat = False
         self.sent = 0
         self.failures: list[str] = []
+        # (repo or step, HTTP status): for the private Telegram message only, never logged.
+        self.github_errors: list[tuple[str, int]] = []
+        self.other_repos_done = 0
 
     def bump(self, index: int, **add: int) -> None:
         current = self.repos[index]
@@ -170,6 +174,11 @@ class _Tally:
     def fail(self, stage: str) -> None:
         if stage not in self.failures:
             self.failures.append(stage)
+
+    def fail_github(self, stage: str, name: str, status: int) -> None:
+        self.fail(stage)
+        if (name, status) not in self.github_errors:
+            self.github_errors.append((name, status))
 
     def report(self) -> DailyReport:
         return DailyReport(
@@ -256,8 +265,8 @@ def _process_repos(
     for index, repo in enumerate(config.repos):
         try:
             collection = retry(lambda repo=repo: collect_repo(deps.github, repo))  # type: ignore[misc]
-        except GitHubError:
-            tally.fail("github")
+        except GitHubError as exc:
+            tally.fail_github("github", tally.repos[index].repo, exc.status)
             continue
         tally.bump(
             index,
@@ -268,8 +277,11 @@ def _process_repos(
         for pr in collection.matched:
             try:
                 _process_pr(deps, config, store, retry, tally, index, pr)
-            except GitHubError:
-                tally.fail("github")
+            except GitHubError as exc:
+                tally.fail_github("github", tally.repos[index].repo, exc.status)
+    if tally.github_errors:
+        failed = {name for name, _ in tally.github_errors}
+        tally.other_repos_done = len(config.repos) - len(failed)
 
 
 def _deploy_report(
@@ -277,8 +289,8 @@ def _deploy_report(
 ) -> None:
     try:
         plan = plan_deploys(deps.github, store, config, deps.now(), retry)
-    except GitHubError:
-        tally.fail("deploy_report")
+    except GitHubError as exc:
+        tally.fail_github("deploy_report", "部署报告", exc.status)
         return
     tally.deploys = plan.counts
     if not plan.items:
@@ -337,11 +349,11 @@ def run_daily(
             except StoreError:
                 log.warning("could not close the database connection")
     if tally.failures:
-        stage = ", ".join(tally.failures)
+        text = format_daily_failed(
+            ", ".join(tally.failures), tally.github_errors, tally.other_repos_done
+        )
         try:
-            deps.telegram.send_message(
-                deps.chat_id, TelegramMessage(text=format_daily_failed(stage)).payload()
-            )
+            deps.telegram.send_message(deps.chat_id, TelegramMessage(text=text).payload())
             tally.sent += 1
         except TelegramError:
             log.error("could not send the daily-failed message")

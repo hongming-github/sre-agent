@@ -15,6 +15,7 @@ count. Each cut gets an "…".
 """
 
 import html
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -270,8 +271,28 @@ def format_denied(denied: Denied) -> str:
     return _esc(deny_reply(denied))
 
 
-def format_daily_failed(stage: str) -> str:
-    return f"每日检查失败，卡在：{_esc(_cut(stage, 100))}。请看 GitHub Actions 日志。"
+def _github_problem(status: int) -> str:
+    if status == 0:
+        return "没有响应，网络超时或连接失败"
+    hint = {
+        401: "，PAT 失效或过期",
+        403: "，PAT 权限不够或被限流",
+        404: "，PAT 看不到这个仓库，检查 Repository access",
+        429: "，被 GitHub 限流",
+    }.get(status, "，GitHub 服务器出错" if status >= 500 else "")
+    return f"HTTP {status}{hint}"
+
+
+def format_daily_failed(
+    stage: str, github: Sequence[tuple[str, int]] = (), other_repos_done: int = 0
+) -> str:
+    """`github` is (repo or step, HTTP status) per failed lookup. Private chat only:
+    public logs get the stage name alone."""
+    lines = [f"每日检查失败，卡在：{_esc(_cut(stage, 100))}。请看 GitHub Actions 日志。"]
+    lines += [f"- {_esc(_cut(name, 100))}：{_github_problem(status)}" for name, status in github]
+    if other_repos_done:
+        lines.append(f"其他 {other_repos_done} 个仓库已检查完。")
+    return "\n".join(lines)
 
 
 def format_heartbeat(open_prs: int) -> str:
