@@ -3,7 +3,8 @@
 Per repo: collect Dependabot security PRs, upsert them, look up CI, decide
 whether anything changed since the last message, explain (this costs money, so
 only when a message will be sent), send one Telegram message and record it
-after the send succeeded. Then the deploy report, then the Monday heartbeat.
+after the send succeeded. Then the deploy report, then the heartbeat
+(config `heartbeat_weekdays`), only when nothing else was sent.
 
 Per PR the rules are, in order:
 1. CI pending: skip today (no message, no record); a later run reports the
@@ -87,7 +88,7 @@ def _is_heartbeat_run(config: Config, today: date, schedule: str | None) -> bool
     weekday = _CRON_DOW.get(fields[4]) if len(fields) == 5 else None
     if weekday is None:
         weekday = _WEEKDAYS[today.weekday()]
-    return weekday == config.schedule.heartbeat_weekday
+    return weekday in config.schedule.heartbeat_weekdays
 
 
 class DailyStore(NotificationSink, DeployStore, LLMRunRecorder, Protocol):

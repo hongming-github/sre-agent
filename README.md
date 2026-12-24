@@ -88,8 +88,10 @@ Check credentials with the `verify-credentials` and `verify-database`
 workflows, then run `daily` by hand once (Actions → daily → Run workflow).
 
 Schedules live in `schedule.crons` in config.yaml and must match the cron lines
-in `daily.yml` (a test checks this). The Sunday run also sends a heartbeat, so
-silence on Sunday evening means something is broken.
+in `daily.yml` (a test checks this). Every run sends at least one message: when
+there is nothing to report it sends a heartbeat (`schedule.heartbeat_weekdays`).
+GitHub can start scheduled runs hours late (5 and 6.5 hours seen so far); no
+message by the next day means the run did not happen.
 
 ## Evaluation
 

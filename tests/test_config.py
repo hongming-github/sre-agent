@@ -40,7 +40,7 @@ def test_real_config_loads_with_repos_in_order() -> None:
 
 def test_minimal_config_gets_defaults(tmp_path: Path) -> None:
     cfg = load_config(write(tmp_path, MINIMAL))
-    assert cfg.schedule.heartbeat_weekday == "MON"
+    assert cfg.schedule.heartbeat_weekdays == ("MON",)
     assert cfg.telegram.chat_id_env == "TELEGRAM_CHAT_ID"
     assert cfg.llm.provider == "anthropic"
     assert cfg.llm.max_tool_calls == 12
@@ -108,7 +108,7 @@ def test_negative_price_rejected(tmp_path: Path) -> None:
 
 
 def test_invalid_heartbeat_weekday_rejected(tmp_path: Path) -> None:
-    data = {**MINIMAL, "schedule": {"heartbeat_weekday": "FUNDAY"}}
+    data = {**MINIMAL, "schedule": {"heartbeat_weekdays": ["FUNDAY"]}}
     with pytest.raises(ValidationError):
         load_config(write(tmp_path, data))
 

@@ -13,8 +13,8 @@ schedule:
   # Asia/Singapore is UTC+8. Off the hour, because GitHub delays top-of-hour schedules.
   crons:
     - "7 2 * * 3"   # Wednesday 10:07
-    - "7 12 * * 0"  # Sunday 20:07 (also the heartbeat run)
-  heartbeat_weekday: SUN
+    - "7 12 * * 0"  # Sunday 20:07
+  heartbeat_weekdays: [WED, SUN]  # every run, so no message means no run
 
 telegram:
   chat_id_env: TELEGRAM_CHAT_ID

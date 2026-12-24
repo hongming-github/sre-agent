@@ -48,7 +48,7 @@ _WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 HEARTBEAT_DAY = next(
     d
     for d in (date(2026, 12, 21) + timedelta(days=n) for n in range(7))
-    if _WEEKDAYS[d.weekday()] == CONFIG.schedule.heartbeat_weekday
+    if _WEEKDAYS[d.weekday()] in CONFIG.schedule.heartbeat_weekdays
 )
 OTHER_DAY = HEARTBEAT_DAY + timedelta(days=1)
 NOW = datetime(2026, 12, 21, 2, 0, tzinfo=UTC)
@@ -884,13 +884,14 @@ def test_daily_workflow_cron_matches_config() -> None:
     assert workflow["jobs"]["daily"]["timeout-minutes"] == 15
 
 
-def test_schedule_runs_wed_morning_and_sun_evening_with_sunday_heartbeat() -> None:
+def test_schedule_runs_wed_morning_and_sun_evening_with_a_heartbeat_each() -> None:
     # Owner's choice 2026-12-20: Wednesday 10:07 and Sunday 20:07 Singapore time.
     assert CONFIG.schedule.crons == ("7 2 * * 3", "7 12 * * 0")
-    assert CONFIG.schedule.heartbeat_weekday == "SUN"
+    # 2026-12-24: a heartbeat on both, so a missing message means a missing run.
+    assert CONFIG.schedule.heartbeat_weekdays == ("WED", "SUN")
 
 
-def test_each_cron_falls_on_the_same_singapore_day_and_one_is_the_heartbeat_day() -> None:
+def test_each_cron_falls_on_the_same_singapore_day_and_every_run_day_has_a_heartbeat() -> None:
     # main() derives the date in Asia/Singapore (UTC+8); a run at 16:00 UTC or later
     # would land on the next Singapore day and miss the heartbeat weekday.
     cron_days = {"0": "SUN", "1": "MON", "2": "TUE", "3": "WED", "4": "THU", "5": "FRI", "6": "SAT"}
@@ -899,7 +900,7 @@ def test_each_cron_falls_on_the_same_singapore_day_and_one_is_the_heartbeat_day(
         _minute, hour, _dom, _month, dow = cron.split()
         assert int(hour) + 8 < 24
         days.update(cron_days[d] for d in dow.split(","))
-    assert CONFIG.schedule.heartbeat_weekday in days
+    assert set(CONFIG.schedule.heartbeat_weekdays) == days
 
 
 def test_deploy_lookback_covers_the_longest_gap_between_runs() -> None:
@@ -919,17 +920,14 @@ _CRON_DOW = {
     "6": "SAT",
     "7": "SUN",
 }
-HEARTBEAT_CRON = next(
-    c
-    for c in CONFIG.schedule.crons
-    if _CRON_DOW.get(c.split()[4]) == CONFIG.schedule.heartbeat_weekday
-)
-OTHER_CRON = next(c for c in CONFIG.schedule.crons if c != HEARTBEAT_CRON)
+HEARTBEAT_CRON = CONFIG.schedule.crons[0]
+OTHER_CRON = "7 2 * * 5"  # Friday: not a configured day
 
 
-def test_heartbeat_cron_delayed_to_the_next_day_still_sends_heartbeat() -> None:
+@pytest.mark.parametrize("cron", CONFIG.schedule.crons)
+def test_every_configured_cron_sends_heartbeat_even_when_it_starts_a_day_late(cron: str) -> None:
     env = Env()
-    report = env.run(OTHER_DAY, HEARTBEAT_CRON)
+    report = env.run(OTHER_DAY, cron)
     assert env.tg.texts == [format_heartbeat(0)]
     assert report.heartbeat_sent
 

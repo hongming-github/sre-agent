@@ -26,7 +26,10 @@ class RepoRef(_Model):
 class Schedule(_Model):
     # Wednesday 10:07 and Sunday 20:07 Asia/Singapore (UTC+8, same calendar day).
     crons: tuple[str, ...] = ("7 2 * * 3", "7 12 * * 0")
-    heartbeat_weekday: Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] = "MON"
+    # Days whose run sends "all fine" when it has nothing else to say.
+    heartbeat_weekdays: tuple[Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"], ...] = (
+        "MON",
+    )
 
 
 class Telegram(_Model):
