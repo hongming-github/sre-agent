@@ -30,6 +30,8 @@ class Schedule(_Model):
     heartbeat_weekdays: tuple[Literal["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"], ...] = (
         "MON",
     )
+    # Daily reads that keep the free Supabase project from being paused.
+    keepalive_cron: str = "23 6 * * *"
 
 
 class Telegram(_Model):
@@ -90,6 +92,7 @@ class Database(_Model):
     url_env: str = "SRE_DATABASE_URL"
     # `schema` would shadow a BaseModel attribute, so expose it as schema_name.
     schema_name: str = Field(default="sre", alias="schema")
+    keepalive_queries: PositiveInt = 5
 
 
 class GitHub(_Model):

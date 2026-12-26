@@ -26,6 +26,6 @@ Rejected:
 ## Consequences
 - History is queryable with SQL; an analysis view or dashboard becomes possible later (not in Phase 1).
 - One more dependency on the critical path of both the daily job and the callback; database downtime blocks merges by design.
-- Free-tier projects pause after a period of inactivity; the daily job's writes keep it active.
+- Free-tier projects pause after a period of inactivity; the daily job's writes keep it active. (Amended 2026-12-26: no longer true since the job moved to twice a week on 2026-12-20; Supabase sent a pause warning. `keepalive.yml` now runs a few reads every day. Supabase publishes no exact threshold and does not say whether pooler connections count, so another warning means this is not enough.)
 - This uses the organization's second free project slot; a third Supabase project later would need a paid plan or pausing one.
 - Tests need a real Postgres for the store adapter (local container in CI).

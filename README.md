@@ -93,6 +93,9 @@ there is nothing to report it sends a heartbeat (`schedule.heartbeat_weekdays`).
 GitHub can start scheduled runs hours late (5 and 6.5 hours seen so far); no
 message by the next day means the run did not happen.
 
+`keepalive.yml` reads from the database once a day, because Supabase pauses free
+projects after 7 days of low activity.
+
 ## Evaluation
 
 `eval.yml` (manual) runs the explainer over a golden set of 16 cases kept in a

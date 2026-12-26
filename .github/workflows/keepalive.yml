@@ -1,0 +1,26 @@
+name: keepalive
+
+# Supabase pauses a free project after 7 days of low database activity; the daily
+# job runs only twice a week. A few reads every day, no LLM call, no Telegram
+# message. The cron must equal schedule.keepalive_cron in config.yaml
+# (tests/test_keepalive.py checks it): 14:23 Asia/Singapore.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Read from the database
+        run: uv run python -m sre_agent.keepalive
+        env:
+          SRE_DATABASE_URL: ${{ secrets.SRE_DATABASE_URL }}

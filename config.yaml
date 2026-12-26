@@ -15,6 +15,7 @@ schedule:
     - "7 2 * * 3"   # Wednesday 10:07
     - "7 12 * * 0"  # Sunday 20:07
   heartbeat_weekdays: [WED, SUN]  # every run, so no message means no run
+  keepalive_cron: "23 6 * * *"  # every day 14:23, keepalive.yml
 
 telegram:
   chat_id_env: TELEGRAM_CHAT_ID
@@ -62,6 +63,7 @@ explainer:
 database:
   url_env: SRE_DATABASE_URL
   schema: sre
+  keepalive_queries: 5  # reads per day; Supabase says "a few" a day avoid the free-plan pause
 
 github:
   api_url: https://api.github.com
