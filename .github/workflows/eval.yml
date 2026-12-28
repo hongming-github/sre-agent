@@ -12,6 +12,14 @@ on:
       models:
         description: Comma-separated candidate models
         default: claude-haiku-5-5,gpt-6-luna
+      hints:
+        description: Give the model the search hints in cases/hints.yaml (private repo)
+        type: boolean
+        default: false
+      judge:
+        description: Ask the LLM judge (costs about twice the candidate)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -45,7 +53,11 @@ jobs:
           --cases evals-data/cases/golden.yaml
           --out evals-data
           --models "$MODELS"
+          ${HINTS:+--hints evals-data/cases/hints.yaml}
+          ${NO_JUDGE:+--no-judge}
         env:
+          HINTS: ${{ inputs.hints && '1' || '' }}
+          NO_JUDGE: ${{ inputs.judge && '' || '1' }}
           MODELS: ${{ inputs.models }}
           SRE_GITHUB_TOKEN: ${{ secrets.SRE_GITHUB_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

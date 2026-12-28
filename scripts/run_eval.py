@@ -88,6 +88,8 @@ def main(
     parser.add_argument("--cases", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--models", default=DEFAULT_MODELS)
+    parser.add_argument("--hints", type=Path, help="YAML of search hints per advisory")
+    parser.add_argument("--no-judge", action="store_true", help="programmatic checks only")
     args = parser.parse_args(argv)
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     config = load_config(config_path)
@@ -98,6 +100,7 @@ def main(
             if model not in config.llm.prices or not ev.SAFE_NAME.fullmatch(model):
                 raise ev.EvalSetupError("a model in --models has no price in config.yaml")
         golden = ev.load_golden(args.cases, config)
+        hints = ev.load_hints(args.hints, golden) if args.hints else None
         deps = build(config, env)
         run = ev.run_eval(
             golden,
@@ -106,7 +109,8 @@ def main(
             fetch=deps.fetch,
             make_tools=deps.make_tools,
             make_llm=deps.make_llm,
-            judge=deps.judge,
+            judge=None if args.no_judge else deps.judge,
+            hints=hints,
         )
     except ev.EvalSetupError as exc:
         print(f"eval setup error: {exc}", file=sys.stderr)

@@ -10,7 +10,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -137,6 +137,14 @@ def render_facts(pr: SecurityPR, description_limit: int = 3000) -> str:
     return "\n".join(lines)
 
 
+def render_hints(hints: Sequence[str]) -> str:
+    """Eval-only search suggestions (docs/finetune-search-hints.md); daily runs pass none."""
+    return (
+        "Search suggestions for this advisory (starting points for search_code or read_file; "
+        "not evidence, may be wrong): " + ", ".join(_clean(h) for h in hints)
+    )
+
+
 def _parse(text: str) -> Explanation | None:
     fenced = _FENCE.search(text)
     candidate = fenced.group(1) if fenced else text
@@ -199,10 +207,18 @@ def _run_call(tools: ToolDispatcher, call: ToolCall, state: _State) -> ToolResul
 
 
 def _loop(
-    pr: SecurityPR, llm: LLMClient, tools: ToolDispatcher, config: Config, state: _State
+    pr: SecurityPR,
+    llm: LLMClient,
+    tools: ToolDispatcher,
+    config: Config,
+    state: _State,
+    hints: Sequence[str],
 ) -> Explanation:
     conversation = Conversation()
-    conversation.add_user(render_facts(pr, config.explainer.max_advisory_description_chars))
+    message = render_facts(pr, config.explainer.max_advisory_description_chars)
+    if hints:
+        message += "\n" + render_hints(hints)
+    conversation.add_user(message)
     answer_now_sent = False
     while True:
         try:
@@ -284,6 +300,7 @@ def explain(
     recorder: LLMRunRecorder,
     *,
     clock: Callable[[], float] = time.monotonic,
+    hints: Sequence[str] = (),
 ) -> ExplainResult:
     started = clock()
     state = _State()
@@ -291,7 +308,7 @@ def explain(
     reason: str | None = None
     dropped = 0
     try:
-        explanation = _loop(pr, llm, tools, config, state)
+        explanation = _loop(pr, llm, tools, config, state, hints)
         if state.limit_hit:
             explanation = explanation.model_copy(update={"complete": False})
         kept, dropped = drop_directory_citations(explanation, state.dirs_listed)

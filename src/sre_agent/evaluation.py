@@ -133,6 +133,35 @@ def load_golden(path: Path, config: Config) -> GoldenSet:
     return golden
 
 
+_MAX_HINTS = 5
+_MAX_HINT_CHARS = 80
+
+
+def load_hints(path: Path, golden: GoldenSet) -> dict[str, tuple[str, ...]]:
+    """Search hints per advisory: {GHSA id: [term, ...]}. Every golden advisory needs some.
+
+    Keyed by advisory, not by case, so a hint cannot say anything about one repo.
+    """
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        raise EvalSetupError("cannot read the hints file") from None
+    if not isinstance(data, dict):
+        raise EvalSetupError("the hints file is not a mapping")
+    hints: dict[str, tuple[str, ...]] = {}
+    for ghsa in {c.ghsa for c in golden.cases}:
+        terms = data.get(ghsa)
+        if not isinstance(terms, list) or not 1 <= len(terms) <= _MAX_HINTS:
+            raise EvalSetupError(f"an advisory needs a list of 1 to {_MAX_HINTS} hints")
+        if not all(
+            isinstance(t, str) and t.strip() and t.isprintable() and len(t) <= _MAX_HINT_CHARS
+            for t in terms
+        ):
+            raise EvalSetupError("a hint is not a short single-line string")
+        hints[ghsa] = tuple(terms)
+    return hints
+
+
 def resolve_repo(config: Config, name: str) -> RepoRef:
     for repo in config.repos:
         if repo.name == name:
@@ -460,9 +489,10 @@ def explain_case(
     llm: LLMClient,
     config: Config,
     make_tools: Callable[[RepoRef, str], ToolDispatcher],
+    hints: Sequence[str] = (),
 ) -> CaseResult:
     tools = RecordingTools(make_tools(repo, sha), config.explainer.refused_path_globs)
-    result = explain(pr, 0, llm, tools, config, _NullRecorder())
+    result = explain(pr, 0, llm, tools, config, _NullRecorder(), hints=hints)
     run = result.run.model_copy(
         update={"purpose": "eval", "eval_case": case.id, "security_pr_id": None}
     )
@@ -493,6 +523,8 @@ class EvalRun(_Model):
     results: tuple[CaseResult, ...]
     budget_hit: bool
     max_usd: Decimal
+    hinted: bool = False  # the model was given search hints
+    judged: bool = True
 
     @property
     def spent(self) -> Decimal:
@@ -511,13 +543,16 @@ def run_eval(
     fetch: Callable[[str], AdvisoryFacts],
     make_tools: Callable[[RepoRef, str], ToolDispatcher],
     make_llm: Callable[[str], LLMClient],
-    judge: LLMClient,
+    judge: LLMClient | None,
+    hints: Mapping[str, Sequence[str]] | None = None,
 ) -> EvalRun:
     """Case-major loop so a budget stop leaves every model with the same cases.
 
     Stops starting calls once spent >= cap. A case that ran but was not judged
-    because the cap was reached keeps judge status "skipped".
+    because the cap was reached keeps judge status "skipped", as does every case
+    when `judge` is None. The judge never sees the hints.
     """
+    hints = hints or {}
     facts: dict[str, AdvisoryFacts] = {}
     for case in golden.cases:
         if case.ghsa not in facts:  # each advisory is fetched once per run
@@ -535,9 +570,11 @@ def run_eval(
             if spent >= cap:
                 budget_hit = True
                 break
-            result = explain_case(case, pr, repo, sha, llms[model], config, make_tools)
+            result = explain_case(
+                case, pr, repo, sha, llms[model], config, make_tools, hints.get(case.ghsa, ())
+            )
             spent += result.total_cost
-            if result.outcome.explanation is not None:
+            if judge is not None and result.outcome.explanation is not None:
                 if spent < cap:
                     verdict = judge_answer(judge, config, case, pr, result.outcome.explanation)
                     spent += verdict.cost_usd
@@ -553,6 +590,8 @@ def run_eval(
         results=tuple(results),
         budget_hit=budget_hit or (spent >= cap and len(results) < len(golden.cases) * len(models)),
         max_usd=cap,
+        hinted=bool(hints),
+        judged=judge is not None,
     )
 
 
@@ -667,16 +706,21 @@ def aggregate_lines(run: EvalRun) -> list[str]:
     aggs = aggregate(run)
     lines = [
         f"eval: cases={run.cases_total} models={len(run.models)} "
-        f"spent_usd={run.spent:.4f} cap_usd={run.max_usd:.2f} budget_hit={run.budget_hit}"
+        f"spent_usd={run.spent:.4f} cap_usd={run.max_usd:.2f} budget_hit={run.budget_hit} hinted={run.hinted}"
     ]
     for a in aggs:
+        judge = (
+            f"judge={a.judge_pass}/{a.cases_run} ({_pct(a.judge_pass, a.cases_run)}) "
+            f"judge_errors={a.judge_errors}{_error_kinds(a)}"
+            if run.judged
+            else "judge=skipped"
+        )
         lines.append(
             f"{a.model}: ran={a.cases_run}/{run.cases_total} "
             f"verdict={a.verdict_correct}/{a.cases_run} ({_pct(a.verdict_correct, a.cases_run)}) "
             f"programmatic={a.programmatic_pass}/{a.cases_run} "
             f"({_pct(a.programmatic_pass, a.cases_run)}) "
-            f"judge={a.judge_pass}/{a.cases_run} ({_pct(a.judge_pass, a.cases_run)}) "
-            f"judge_errors={a.judge_errors}{_error_kinds(a)} injection_ok={a.injection_ok}/{a.injection_total} "
+            f"{judge} injection_ok={a.injection_ok}/{a.injection_total} "
             f"tool_calls_mean={a.mean_tool_calls:.1f} tool_calls_max={a.max_tool_calls} "
             f"fallbacks={a.fallbacks} unknown={a.unknown_verdicts} cost_usd={a.cost_usd:.4f}"
         )
@@ -740,6 +784,8 @@ def summary_json(run: EvalRun, timestamp: str) -> dict[str, Any]:
         "timestamp": timestamp,
         "cases_total": run.cases_total,
         "budget_hit": run.budget_hit,
+        "hinted": run.hinted,
+        "judged": run.judged,
         "max_usd": str(run.max_usd),
         "spent_usd": str(run.spent),
         "models": [
