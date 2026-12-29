@@ -94,7 +94,7 @@ sequenceDiagram
 flowchart TB
     facts["结构化事实<br/>包名、版本、GHSA/CVE、受影响范围、依赖类型"]
     prompt["SYSTEM_PROMPT（固定，可缓存）<br/>+ &lt;facts&gt;...&lt;/facts&gt;"]
-    loop{"LLM 循环<br/>最多 8 次工具调用<br/>输入最多 60000 tokens"}
+    loop{"LLM 循环<br/>最多 12 次工具调用<br/>输入最多 60000 tokens"}
     tools["RepoTools（只读，固定在 PR 的提交上）<br/>search_code：去掉跨仓库限定词，只留本仓库的结果，最多 20 条<br/>read_file：先统一路径写法，拒绝 .env、*.pem、*.key、*secret* 等，拒绝符号链接"]
     out["Explanation<br/>结论：受影响 / 不受影响 / 不确定<br/>依据：文件:行号<br/>升级风险"]
     checks["explain_checks<br/>编号只能来自事实<br/>引用的文件必须读过、行号在范围内<br/>没查过代码不能说不受影响"]
