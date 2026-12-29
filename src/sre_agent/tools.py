@@ -21,6 +21,7 @@ from sre_agent.github import GitHubClient, GitHubError
 from sre_agent.llm import ToolSpec
 
 _SHA = re.compile(r"[0-9a-f]{40}")
+_REGULAR_MODES = frozenset({"100644", "100755"})  # git file modes; 120000 is a symlink
 
 # Qualifiers that could point the search at another repo or owner. `fork:` is
 # stripped too so a query cannot ask for forks. A leading "-" is the negated form.
@@ -78,6 +79,15 @@ def _error(content: str) -> ToolOutput:
     return ToolOutput(content=content, is_error=True)
 
 
+def canonical_path(path: str) -> str:
+    """One spelling per file: no empty or '.' segments, no trailing '/', root as '.'.
+
+    GitHub (and httpx) resolve `.env/` and `.env/.` to `.env`, so the refused list has
+    to see the same spelling as the request. '..' is rejected separately.
+    """
+    return "/".join(part for part in path.split("/") if part not in ("", ".")) or "."
+
+
 def is_refused_path(path: str, globs: Sequence[str]) -> bool:
     """True if `path` matches a refused glob, by full path or by basename.
 
@@ -85,7 +95,7 @@ def is_refused_path(path: str, globs: Sequence[str]) -> bool:
     starting with `**/` is also tried without it, so `**/*secret*` covers a
     top-level `secrets.yaml`. Case-insensitive: `KEY.PEM` is as sensitive as `key.pem`.
     """
-    lowered = path.lower()
+    lowered = canonical_path(path).lower()
     candidates = (lowered, lowered.rsplit("/", 1)[-1])
     for glob in globs:
         glob = glob.lower()
@@ -121,6 +131,7 @@ class RepoTools:
         self._globs = config.explainer.refused_path_globs
         self._max_file_bytes = config.explainer.max_file_bytes
         self._max_results = config.explainer.max_search_results
+        self._regular_files: frozenset[str] | None = None  # filled by the first file read
 
     def search_code(self, query: str) -> ToolOutput:
         # GitHub code search only indexes the default branch, not the PR's head
@@ -136,7 +147,12 @@ class RepoTools:
         except GitHubError as exc:
             return _error(f"code search failed (GitHub status {exc.status})")
         paths: list[str] = []
+        full_name = f"{self._repo.owner}/{self._repo.name}".lower()
         for item in body.get("items", []):
+            # The repo: qualifier shares a string with the model's terms, so the scope is
+            # checked on the response too. A hit without a repository is dropped.
+            if str((item.get("repository") or {}).get("full_name", "")).lower() != full_name:
+                continue
             path = item["path"]
             if path not in paths and not is_refused_path(path, self._globs):
                 paths.append(path)
@@ -148,6 +164,7 @@ class RepoTools:
         problem = _bad_path(path)
         if problem:
             return _error(problem)
+        path = canonical_path(path)
         if is_refused_path(path, self._globs):
             return _error(f"refused: {path} may hold secrets")
         api_path = f"/repos/{self._repo.owner}/{self._repo.name}/contents/{quote(path, safe='/')}"
@@ -169,11 +186,35 @@ class RepoTools:
             lines.append(entry["name"] + ("/" if entry["type"] == "dir" else ""))
         return _ok("\n".join(lines))
 
+    def _load_regular_files(self) -> frozenset[str]:
+        """Paths of the regular files at the pinned commit; one request per RepoTools.
+
+        The contents API follows a symlink to a file in the repo and answers as if it were
+        that file, so a harmless name could stand for a refused one. The git tree keeps the
+        real mode. A path below a symlinked directory is not in the tree at all, and neither
+        is one cut off by a truncated tree: both are refused.
+        """
+        if self._regular_files is None:
+            tree = self._client.get_json(
+                f"/repos/{self._repo.owner}/{self._repo.name}/git/trees/{self._sha}",
+                {"recursive": "1"},
+            )
+            self._regular_files = frozenset(
+                entry["path"] for entry in tree["tree"] if entry["mode"] in _REGULAR_MODES
+            )
+        return self._regular_files
+
     def _file(self, path: str, body: dict[str, Any]) -> ToolOutput:
         # The contents API returns encoding "none" and no content for files over
-        # 1 MB, and a non-"file" type for symlinks and submodules.
+        # 1 MB, and a non-"file" type for submodules and for symlinks that leave the repo.
         if body.get("type") != "file" or body.get("encoding") != "base64":
             return _error(f"cannot read {path}: not a regular file or too large")
+        try:
+            regular = path in self._load_regular_files()
+        except GitHubError as exc:
+            return _error(f"read failed (GitHub status {exc.status})")
+        if not regular:
+            return _error(f"refused: {path} is not a regular file (symlink?)")
         try:
             data = base64.b64decode(body["content"])
             data.decode("utf-8")

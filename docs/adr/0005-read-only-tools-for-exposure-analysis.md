@@ -28,3 +28,10 @@ Rejected:
 - Cost per PR rises to roughly 30k input and 1.5k output tokens, about US$0.004 on Claude Haiku 5.5 (corrected 2026-12-19; an earlier estimate used Haiku 4.5 prices); negligible at a few PRs a month.
 - Injection in advisory text can steer which files the model reads; the result only reaches my own Telegram, so the impact is a misleading message. The refused-path list keeps secrets out even then.
 - The explainer is harder to test: needs fake tool results and eval cases where the same advisory has different verdicts per repo.
+
+## Update 2026-12-29: tool hardening
+A security review found gaps between this decision and the code:
+- The refused list compared the path as the model wrote it, but GitHub resolves `.env/` and `.env/.` to `.env`. Paths are now reduced to one spelling before the check and the request, and the list covers more credential files.
+- The contents API follows symlinks. `read_file` now returns content only for paths the git tree at the head SHA lists as regular files (one extra request per PR).
+- `search_code` also drops hits whose repository is not the bound one, instead of relying on the query alone.
+- `not_exposed` needs at least one successful tool call; otherwise the run falls back with `no_lookup`.

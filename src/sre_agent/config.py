@@ -81,6 +81,16 @@ class Explainer(_Model):
             "**/*.key",
             "**/id_rsa*",
             "**/*secret*",
+            "*.env",
+            "**/.envrc",
+            "**/.npmrc",
+            "**/.netrc",
+            "**/.pgpass",
+            "*.p12",
+            "*.pfx",
+            "**/credentials",
+            "**/credentials.json",
+            "**/*service-account*.json",
         )
     )
     max_file_bytes: PositiveInt = 100000

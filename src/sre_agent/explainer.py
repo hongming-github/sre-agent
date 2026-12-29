@@ -165,6 +165,7 @@ class _State:
     cache_read: int = 0
     cache_write: int = 0
     limit_hit: bool = False
+    looked: bool = False  # at least one tool call returned something other than an error
     files_read: dict[str, ReadFile] = field(default_factory=dict)
     dirs_listed: set[str] = field(default_factory=set)
 
@@ -196,6 +197,7 @@ def _run_call(tools: ToolDispatcher, call: ToolCall, state: _State) -> ToolResul
     except Exception as exc:  # RepoTools never raises; a broken tool must not end the run
         log.warning("tool %s raised %s", call.name, type(exc).__name__)
         return ToolResult(call_id=call.id, content="tool failed", is_error=True)
+    state.looked = state.looked or not output.is_error
     if call.name == "read_file" and not output.is_error:
         path, file = call.arguments.get("path"), read_file_from_output(output.content)
         if isinstance(path, str):
@@ -317,6 +319,8 @@ def explain(
         else:
             explanation = explanation.model_copy(update={"evidence": kept})
             reason = check_explanation(explanation, pr, state.files_read)
+            if reason is None and explanation.verdict == "not_exposed" and not state.looked:
+                reason = "no_lookup"  # "not exposed" must rest on at least one look at the repo
     except _FallbackError as failure:
         reason = str(failure)
     run = _build_run(
