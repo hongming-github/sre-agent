@@ -163,15 +163,33 @@ def with_llm(**changes: Any) -> Config:
 # --- the loop ---------------------------------------------------------------
 
 
-def test_answer_without_tools() -> None:
-    result, llm, tools, rec = run([answer()])
+def test_unknown_without_tools_is_kept() -> None:
+    result, llm, tools, rec = run([answer("unknown")])
     assert not result.fallback and result.explanation is not None
-    assert result.explanation.verdict == "not_exposed"
+    assert result.explanation.verdict == "unknown"
     assert result.explanation.complete is True
     assert tools.calls == []
     assert llm.tools_seen[0] == TOOL_SPECS
     assert llm.max_tokens_seen == [CONFIG.llm.max_output_tokens]
     assert rec.runs == [result.run]
+
+
+def test_not_exposed_without_any_lookup_is_fallback() -> None:
+    result, _, _, rec = run([answer("not_exposed")])
+    assert result.fallback and result.explanation is None
+    assert result.fallback_reason == "no_lookup"
+    assert rec.runs[0].verdict == "not_exposed" and rec.runs[0].complete is False
+
+
+def test_not_exposed_after_only_failed_lookups_is_fallback() -> None:
+    result, _, tools, _ = run([turn(call("a", path="missing.ts")), answer("not_exposed")])
+    assert len(tools.calls) == 1
+    assert result.fallback and result.fallback_reason == "no_lookup"
+
+
+def test_not_exposed_after_a_search_is_kept() -> None:
+    result, _, _, _ = run([turn(call("a", "search_code", query="middleware")), answer()])
+    assert result.explanation is not None and result.explanation.verdict == "not_exposed"
 
 
 def test_every_call_in_the_loop_carries_the_explanation_schema() -> None:
@@ -265,7 +283,7 @@ def test_still_calling_tools_after_answer_now_round_is_fallback() -> None:
 
 def test_refused_path_error_returned_and_loop_continues() -> None:
     tools = FakeTools({".env": ToolOutput(content="refused: .env may hold secrets", is_error=True)})
-    result, llm, _, _ = run([turn(call("a", path=".env")), answer()], tools=tools)
+    result, llm, _, _ = run([turn(call("a", path=".env")), answer("unknown")], tools=tools)
     assert not result.fallback
     results_turn = llm.conversations[0].turns[2]
     assert isinstance(results_turn, ToolResultsTurn)
@@ -287,12 +305,12 @@ def test_arguments_error_gets_error_result_without_dispatch() -> None:
 
 
 def test_json_in_a_fence_parses() -> None:
-    result, _, _, _ = run([answer(fence=True)])
+    result, _, _, _ = run([answer("unknown", fence=True)])
     assert result.explanation is not None
 
 
 def test_json_with_prose_around_parses() -> None:
-    resp = answer()
+    resp = answer("unknown")
     resp = resp.model_copy(update={"text": "好的:\n" + resp.text + "\n完毕"})
     result, _, _, _ = run([resp])
     assert result.explanation is not None
@@ -354,7 +372,9 @@ def test_invented_cve_rejected() -> None:
 
 
 def test_known_ids_accepted_case_insensitively() -> None:
-    result, _, _, _ = run([answer(summary="cve-2025-29927 / ghsa-f82v-jwr5-mffw 已修复。")])
+    result, _, _, _ = run(
+        [answer("unknown", summary="cve-2025-29927 / ghsa-f82v-jwr5-mffw 已修复。")]
+    )
     assert not result.fallback
 
 
@@ -488,7 +508,9 @@ def test_version_not_in_facts_or_files_rejected() -> None:
 
 
 def test_versions_from_facts_accepted() -> None:
-    result, _, _, _ = run([answer(summary="15.0.0 到 15.2.3 受影响, 15.2.0 升到 15.2.3。")])
+    result, _, _, _ = run(
+        [answer("unknown", summary="15.0.0 到 15.2.3 受影响, 15.2.0 升到 15.2.3。")]
+    )
     assert not result.fallback
 
 
@@ -550,7 +572,7 @@ def test_fallback_run_row() -> None:
 
 def test_recorder_failure_logs_warning_and_keeps_result(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING):
-        result, _, _, _ = run([answer()], recorder=Recorder(fail=True))
+        result, _, _, _ = run([answer("unknown")], recorder=Recorder(fail=True))
     assert result.explanation is not None and not result.fallback
     assert any(r.levelno == logging.WARNING for r in caplog.records)
     assert "hunter2" not in caplog.text

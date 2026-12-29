@@ -56,6 +56,16 @@ explainer:
     - "**/*.key"
     - "**/id_rsa*"
     - "**/*secret*"
+    - "*.env"
+    - "**/.envrc"
+    - "**/.npmrc"
+    - "**/.netrc"
+    - "**/.pgpass"
+    - "*.p12"
+    - "*.pfx"
+    - "**/credentials"
+    - "**/credentials.json"
+    - "**/*service-account*.json"
   max_file_bytes: 100000
   max_search_results: 20
   max_advisory_description_chars: 3000  # advisory description passed to the model, cut at this

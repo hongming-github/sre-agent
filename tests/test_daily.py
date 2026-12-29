@@ -313,7 +313,7 @@ class FakeLLM:
         self.calls += 1
         body = {
             "summary": "没有用到中间件。",
-            "verdict": "not_exposed",
+            "verdict": "unknown",  # the fake never looks, and "not_exposed" needs a lookup
             "evidence": [],
             "upgrade_risk": "low",
             "complete": True,

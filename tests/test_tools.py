@@ -23,6 +23,8 @@ CONFIG: Config = load_config(Path(__file__).resolve().parent.parent / "config.ya
 REPO = RepoRef(owner="hongming-github", name="WhatToEat")
 SHA = "0123456789abcdef0123456789abcdef01234567"
 CONTENTS = f"/repos/{REPO.owner}/{REPO.name}/contents/"
+TREE = f"/repos/{REPO.owner}/{REPO.name}/git/trees/{SHA}"
+FULL_NAME = f"{REPO.owner}/{REPO.name}"
 
 
 def b64(data: bytes) -> str:
@@ -35,8 +37,15 @@ def file_body(data: bytes) -> dict[str, Any]:
     return {"type": "file", "size": len(data), "encoding": "base64", "content": b64(data)}
 
 
+def tree_route(modes: dict[str, str]) -> Any:
+    entries = [{"path": p, "mode": m, "type": "blob"} for p, m in modes.items()]
+    return lambda _r: json_ok({"tree": entries, "truncated": False})
+
+
 def tools_for(routes: dict[str, Any]) -> tuple[RepoTools, list[str]]:
-    client, seen = fake_client(routes)
+    """Every file with a contents route is a regular file unless the test routes TREE itself."""
+    files = {p.removeprefix(CONTENTS): "100644" for p in routes if p.startswith(CONTENTS)}
+    client, seen = fake_client({TREE: tree_route(files), **routes})
     return RepoTools(client, CONFIG, REPO, SHA), seen
 
 
@@ -44,7 +53,8 @@ def search_route(paths: list[str], captured: list[httpx.Request] | None = None) 
     def route(request: httpx.Request) -> httpx.Response:
         if captured is not None:
             captured.append(request)
-        return json_ok({"total_count": len(paths), "items": [{"path": p} for p in paths]})
+        items = [{"path": p, "repository": {"full_name": FULL_NAME}} for p in paths]
+        return json_ok({"total_count": len(paths), "items": items})
 
     return route
 
@@ -87,7 +97,7 @@ def test_path_that_looks_like_another_repo_stays_inside_ours() -> None:
         {CONTENTS + "repos/evil/x/contents/a": lambda _r: json_ok(file_body(b"x"))}
     )
     tools.read_file("repos/evil/x/contents/a")
-    assert seen == [f"{CONTENTS}repos/evil/x/contents/a?ref={SHA}"]
+    assert seen == [f"{CONTENTS}repos/evil/x/contents/a?ref={SHA}", f"{TREE}?recursive=1"]
 
 
 # --- search_code ------------------------------------------------------------
@@ -114,6 +124,16 @@ def test_search_drops_refused_paths_and_caps_results() -> None:
     tools, _ = tools_for({"/search/code": search_route(paths)})
     lines = tools.search_code("x").content.splitlines()
     assert lines == [f"src/f{i}.ts" for i in range(CONFIG.explainer.max_search_results)]
+
+
+def test_search_drops_hits_from_other_repos_and_without_a_repo() -> None:
+    items = [
+        {"path": "evil.ts", "repository": {"full_name": "evil/x"}},
+        {"path": "unknown.ts"},
+        {"path": "ours.ts", "repository": {"full_name": FULL_NAME.upper()}},
+    ]
+    tools, _ = tools_for({"/search/code": lambda _r: json_ok({"items": items})})
+    assert tools.search_code("x").content == "ours.ts"
 
 
 def test_search_all_results_refused_reads_as_no_matches() -> None:
@@ -162,7 +182,7 @@ def test_read_file_numbers_lines_and_pins_ref() -> None:
     )
     out = tools.read_file("src/app/page.tsx")
     assert out == ToolOutput(content="1: a\n2: b", is_error=False)
-    assert seen == [f"{CONTENTS}src/app/page.tsx?ref={SHA}"]
+    assert seen == [f"{CONTENTS}src/app/page.tsx?ref={SHA}", f"{TREE}?recursive=1"]
 
 
 @pytest.mark.parametrize(
@@ -184,6 +204,20 @@ def test_read_file_rejects_bad_paths_before_any_request(path: str) -> None:
         "config/secrets.yaml",
         "secrets.yaml",
         "KEY.PEM",
+        # Other spellings GitHub resolves to the same file.
+        ".env/",
+        ".env/.",
+        "./.env",
+        "apps//web/.env.local/",
+        "certs/server.pem/.",
+        "prod.env",
+        "apps/web/.npmrc",
+        ".envrc",
+        ".netrc",
+        "aws/credentials",
+        "credentials.json",
+        "gcp/my-service-account-1.json",
+        "cert.p12",
     ],
 )
 def test_read_file_refuses_secret_paths_before_any_request(path: str) -> None:
@@ -197,6 +231,8 @@ def test_is_refused_path_allows_normal_files() -> None:
     globs = CONFIG.explainer.refused_path_globs
     assert not is_refused_path("src/app/page.tsx", globs)
     assert not is_refused_path("package.json", globs)
+    assert not is_refused_path("src/env.ts", globs)
+    assert not is_refused_path("src/credentials.ts", globs)
     assert is_refused_path("deploy/id_rsa.pub", globs)
 
 
@@ -261,6 +297,53 @@ def test_read_file_symlink_is_error() -> None:
         {CONTENTS + "l": lambda _r: json_ok({"type": "symlink", "target": "../x"})}
     )
     assert tools.read_file("l").is_error
+
+
+@pytest.mark.parametrize(
+    "modes",
+    [
+        {"notes.txt": "120000", ".env": "100644"},  # symlink: contents answers with the target
+        {"other.txt": "100644"},  # below a symlinked directory, or cut from a truncated tree
+    ],
+)
+def test_read_file_refuses_what_the_tree_does_not_list_as_a_regular_file(
+    modes: dict[str, str],
+) -> None:
+    tools, _ = tools_for(
+        {
+            CONTENTS + "notes.txt": lambda _r: json_ok(file_body(b"TOKEN=abc")),
+            TREE: tree_route(modes),
+        }
+    )
+    out = tools.read_file("notes.txt")
+    assert out.is_error and "refused" in out.content and "TOKEN" not in out.content
+
+
+def test_read_file_tree_failure_is_error_without_content() -> None:
+    tools, _ = tools_for(
+        {
+            CONTENTS + "a.ts": lambda _r: json_ok(file_body(b"code")),
+            TREE: lambda _r: httpx.Response(500, text="boom"),
+        }
+    )
+    out = tools.read_file("a.ts")
+    assert out.is_error and "500" in out.content and "code" not in out.content
+
+
+def test_tree_is_fetched_once_for_several_reads() -> None:
+    tools, seen = tools_for(
+        {CONTENTS + p: lambda _r: json_ok(file_body(b"x")) for p in ("a.ts", "b.ts")}
+    )
+    assert not tools.read_file("a.ts").is_error
+    assert not tools.read_file("b.ts").is_error
+    assert seen.count(f"{TREE}?recursive=1") == 1
+
+
+@pytest.mark.parametrize("path", ["src/app/page.tsx", "./src/app/page.tsx", "src//app/page.tsx/"])
+def test_read_file_requests_one_spelling(path: str) -> None:
+    tools, seen = tools_for({CONTENTS + "src/app/page.tsx": lambda _r: json_ok(file_body(b"x"))})
+    assert not tools.read_file(path).is_error
+    assert seen[0] == f"{CONTENTS}src/app/page.tsx?ref={SHA}"
 
 
 def test_read_file_path_is_url_encoded() -> None:
