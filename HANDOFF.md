@@ -1,6 +1,6 @@
 # HANDOFF
 
-Last updated: 2026-12-20
+Last updated: 2026-12-29
 
 ## State
 - PRD approved: docs/prd.md (all Open Questions assumptions confirmed by owner).
@@ -101,5 +101,9 @@ Order matters: step 1 database URL and the other three variables first, webhook 
 - 2026-12-28: task 23 ticked, Phase 1 plan complete. Sunday 20:07 SGT run started 01:55 Monday (5.8 h late, run 52148424854): ok, 1 message (inferred heartbeat: US$0, no failures; the public log does not name the kind). First scheduled keepalive, due 14:23 SGT, started 21:37 (7.2 h late, run 52116672260): ok, 5 queries. No real security PR on a site repo yet.
 - 2026-12-28: proposal written, not started: LoRA fine-tune of a small model for search hints, served with vLLM (docs/finetune-search-hints.md). Learning project first; step 0 (hand-written ideal hints on the 16 cases, about US$0.4) decides whether it can help the agent at all.
 - 2026-12-28: step 0 of the search-hints proposal done and failed its bar: hinted mean tool calls 6.15 vs 5.91 without (target below 4.7), verdict 43/48 vs 63/64; US$0.07 for 3 runs. Not going into the agent. `eval.yml` gained `hints` and `judge` inputs (defaults unchanged); production passes no hints. Results in docs/finetune-search-hints.md.
+- 2026-12-29: security review of the explainer tools, fixes merged in https://github.com/hongming-github/sre-agent/pull/1 (b1f8d5c). CI 874 passed, Vercel deployed. What changed and why is in the ADR 0005 update.
+  - Behaviour: one extra GitHub request (git tree) per PR on the first file read; a file the tree does not list as regular is refused; `not_exposed` without a successful tool call becomes a fallback with reason `no_lookup`.
+  - The model eval was not re-run after this change. Check for `no_lookup` in the next eval or real run.
+  - Open, cost only: the input token budget is checked once per round, so a run can go over it. Other follow-ups are with the owner, not listed in this public file.
 - Next: first Wednesday heartbeat due 2026-12-30 10:07 SGT. Watch for another Supabase pause warning. If a scheduled run is dropped altogether, the offered backup trigger is a Vercel Cron in the webhook project calling the workflow_dispatch API (needs a new token with Actions write, created by the owner).
 - 2026-12-20: next phase discussed, owner chose to let Phase 1 run for a while first. Candidates in recommended order: (1) production incident agent (scheduled smoke on production, diagnose from deploys, logs and code, rollback button after approval); (2) Phase 1.5 auto-fix when an upgrade breaks build or smoke; (3) small items: directory listing as evidence, eval `upgrade_risk` and `complete`, Dependabot and SHA-pinned actions for sre-agent itself, a stats page over Supabase; (4) more repo types (Maven, Python). Nothing started.
